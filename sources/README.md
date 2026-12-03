@@ -1,0 +1,2 @@
+# Provenance
+M300 R7.11 commit 56e92845d17380d194312085f7a6dd0276f8360d: 26 full 0.4 mm filaments, 0.4 mm machine and 0.20 Standard process. Inventure modifications: zero bed targets, provisional chamber and flow limits, R30 PRINT_START/PRINT_END, conservative process speeds. Support candidates are provisional adaptations, not manufacturer data. OEM nominal dimensions: https://support.zortrax.com/inventure-specification/ . R30 source: https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/blob/codex/inventure-r30-dual-bringup/trial/inventure_print_start.py

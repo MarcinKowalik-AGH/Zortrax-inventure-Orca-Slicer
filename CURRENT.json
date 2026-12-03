@@ -1,0 +1,10 @@
+{
+  "version": "0.1.0",
+  "status": "experimental_slice_only",
+  "orca_target": "2.5.x",
+  "m300_baseline": "56e92845d17380d194312085f7a6dd0276f8360d",
+  "models": 3,
+  "processes": 18,
+  "filaments": 32,
+  "hardware_validation": false
+}

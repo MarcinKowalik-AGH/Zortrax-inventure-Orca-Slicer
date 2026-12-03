@@ -1,0 +1,2 @@
+# Installation
+Quit Orca completely. Run install.py without --apply for plan, with --apply for installation. Default macOS directory ~/Library/Application Support/OrcaSlicer; use --config-dir for a test directory. Other vendors are not changed. Existing Inventure vendor and own cache are backed up in a sibling directory. Restore by running install.py --restore BACKUP after quitting Orca. Do not use sudo. Enable the printer manually. Slice-only until qualification.
