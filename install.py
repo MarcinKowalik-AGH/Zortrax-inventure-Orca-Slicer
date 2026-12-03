@@ -56,7 +56,8 @@ def main():
             materials={}
             for e in cat['filament_list']:
                 f=json.loads((system/V/e['sub_path']).read_text())
-                materials[f['name'].split(' @')[0]]={'name':f['name'],'id':f['filament_id'],'type':f['filament_type'][0],'support':f['filament_is_support'][0]=='1','printable':f.get('filament_printable',['1'])[0]=='1'}
+                if f['name'].endswith(' [Dual Support]'):continue
+                materials[f['name'].split(' @')[0]]={'name':f['name'],'id':f['filament_id'],'type':f['filament_type'][0],'support':f['filament_is_support'][0]=='1','printable':int(f.get('filament_printable',['0'])[0])!=0}
             target=stage/PLUGIN;target.parent.mkdir(parents=True,exist_ok=True)
             if 'CATALOG = {}  # installer embeds exact generated filament catalog' not in code:raise ValueError('Plugin catalog marker missing')
             code=code.replace('CATALOG = {}  # installer embeds exact generated filament catalog','CATALOG = '+repr(materials),1)

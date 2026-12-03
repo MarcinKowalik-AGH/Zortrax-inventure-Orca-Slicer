@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as tmp:
     msg=run('--apply')
     backup=Path(msg.split('Completed; backup: ',1)[1].strip())
     cat=json.loads((system/(V+'.json')).read_text())
-    assert [len(cat[k]) for k in ('machine_model_list','machine_list','process_list','filament_list')]==[3,3,18,32]
+    assert [len(cat[k]) for k in ('machine_model_list','machine_list','process_list','filament_list')]==[3,3,18,64]
     for e in cat['machine_list']:
         m=json.loads((system/V/e['sub_path']).read_text())
         for key in ('bed_custom_model','bed_custom_texture'):

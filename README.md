@@ -1,6 +1,6 @@
 # Zortrax Inventure — OrcaSlicer
 
-**R0.3.0 · OrcaSlicer 2.5.x · Experimental / slice-only.**
+**R0.4.0 · OrcaSlicer 2.5.x · Experimental / slice-only.**
 
 Community native presets for [Inventure Klipper R30](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper), based on the [M300 OrcaSlicer project](https://github.com/MarcinKowalik-AGH/Zortrax-m300-Orca-Slicer). Not compatible with OEM firmware. No MCU, host or bootloader changes.
 
@@ -8,9 +8,9 @@ Community native presets for [Inventure Klipper R30](https://github.com/MarcinKo
 |---|---|---|
 | Single 0.4 | all 26 M300 materials | absent |
 | Dual Multicolor 0.4 | all 26 M300 materials | all 26 plus supports |
-| Dual Support 0.4 | all 26 M300 materials | dedicated support only (operator policy; dropdown enforcement not established) |
+| Dual Support 0.4 | all 26 M300 materials | dedicated support only (mask 2 in Dual Support presets) |
 
-3 models, 18 processes (0.08/0.10/0.15/0.20/0.25/0.30 mm), 26 M300 materials (19 Zortrax, 7 Generic), 6 support candidates. Exactly one logical filament per physical head. Dual Support: assign objects to filament 1, supports and interface to filament 2. No AMS/IDEX, no slicer XYZ offsets, no purge tower. R30 owns mechanical tool changes, homing and purge.
+3 models, 18 processes (0.08/0.10/0.15/0.20/0.25/0.30 mm), 26 M300 materials (19 Zortrax, 7 Generic), 6 support candidates, with 64 JSON presets for disjoint mode compatibility. Exactly one logical filament per physical head. Dual Support: assign objects to filament 1, supports and interface to filament 2. No AMS/IDEX, no slicer XYZ offsets, no purge tower. R30 owns mechanical tool changes, homing and purge.
 
 ## Install on macOS
 Quit OrcaSlicer (Cmd+Q). Local Mac Terminal, not SSH:
@@ -30,10 +30,10 @@ Select/Remove printers → Zortrax Inventure → desired mode. Independent vendo
 The existing Git installer now installs a native Orca plugin alongside the profiles and tray. Activate it in Plugins, open the Inventure tab, and connect to the printer's Moonraker address. The plugin detects current host commands/objects, reads T0/T1 source and sensor status, opens existing Load/Unload menus and forwards current tokenized operator prompts. No Klipper or MCU changes, no automatic motion. Native lane_data metadata is read-only in the panel. An optional host publisher candidate for the versioned sync contract is included, but exact RFID/material publication and write-back are not yet qualified on the current R30 host. Current R30 T1 load catalogue remains support-only. [Plugin installation and limitations](docs/FILAMENT_MANAGER.md) · [Host compatibility contract](docs/PLUGIN_COMPATIBILITY.md).
 
 ## Qualification
-Slice-only, **not qualified for physical printing**. No actual Orca GUI/CLI or hardware testing. Provisional XY polygon 12–125 × 5–125 mm, not measured common T0/T1 envelope; OEM nominal 135×135×130. No heated bed; zero plate temperatures. Chamber targets provisional. High-temperature references above 270°C marked non-printable; do not bypass host limits. Photo-derived visual tray STL and SVG included; dimensions are estimated, not measured. Head-specific dropdown filtering is not established; use documented selection policy. Reject unsupported G-code and verify R30 preflight.
+Slice-only, **not qualified for physical printing**. No actual Orca GUI/CLI or hardware testing. Provisional XY polygon 12–125 × 5–125 mm, not measured common T0/T1 envelope; OEM nominal 135×135×130. No heated bed; zero plate temperatures. Chamber targets provisional. High-temperature references above 270°C marked non-printable; do not bypass host limits. Photo-derived visual tray STL and SVG included; dimensions are estimated, not measured. Dual Support uses separate mode-specific material presets and native per-head masks; manual 1:1 map is mandatory. The exact dropdown behavior and G-code expansion still need real Orca validation. Reject unsupported G-code and verify R30 preflight.
 
 ## Polski
-Pierwsza wersja eksperymentalna do cięcia i kontroli G-code. Trzy tryby, wszystkie 26 materiałów M300, sześć podporowych. T0/T1 Multicolor korzystają z tych samych materiałów. Dual Support: T0 modelowy, T1 podporowy; ograniczenie listy rozwijanej niepotwierdzone. Nie uruchamiać wydruku przed kwalifikacją. Instalator nie zmienia drukarki.
+Pierwsza wersja eksperymentalna do cięcia i kontroli G-code. Trzy tryby, wszystkie 26 materiałów M300, sześć podporowych. T0/T1 Multicolor korzystają z tych samych materiałów. Dual Support: T0 modelowy, T1 podporowy; maski zgodności T0/T1, lista rozwijana jeszcze niezweryfikowana. Nie uruchamiać wydruku przed kwalifikacją. Instalator nie zmienia drukarki.
 
 ## Visual build tray — R0.2
 

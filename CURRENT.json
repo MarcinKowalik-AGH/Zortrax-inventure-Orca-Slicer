@@ -1,11 +1,11 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "status": "experimental_slice_only",
   "orca_target": "2.5.x",
   "m300_baseline": "56e92845d17380d194312085f7a6dd0276f8360d",
   "models": 3,
   "processes": 18,
-  "filaments": 32,
+  "filaments": 64,
   "visual_tray": "photo_estimate",
   "mesh_facets": 424,
   "hardware_validation": false,
@@ -16,5 +16,7 @@
     "native_lane_data": "read_only_panel; opt-in host publisher candidate requires proposed v1 API",
     "host_api": "capability_discovery",
     "hardware_tested": false
-  }
+  },
+  "material_types": 32,
+  "profile_audit": "mask variants, identity mapping guard, array lengths"
 }
