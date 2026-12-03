@@ -15,7 +15,7 @@ def uid(n): return str(uuid.uuid5(uuid.NAMESPACE_URL,'zortrax-inventure-r01/'+n)
 def fname(n): return n+' @Zortrax Inventure 0.4'
 def build(root):
     root=Path(root); root.mkdir(parents=True,exist_ok=True)
-    cat=dict(name=V,version='02.05.00.01',force_update='0',description='R0.1 experimental Inventure R30 Klipper profiles')
+    cat=dict(name=V,version='02.05.00.02',force_update='0',description='R0.2 experimental Inventure R30 Klipper profiles')
     for k in ('machine_model_list','machine_list','process_list','filament_list'): cat[k]=[]
     def write(p,o):
         p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps(o,indent=2,ensure_ascii=False)+'\n')
@@ -46,7 +46,7 @@ def build(root):
     for i,mode in enumerate(MODES):
         model=V+' '+mode; name=M[i]; dual=i>0
         default=[fname('Generic PLA')]+([fname('Generic BVOH' if i==2 else 'Generic PLA')] if dual else [])
-        add('machine_model_list','machine',dict(type='machine_model',name=model,model_id='INVENTURE_'+str(i),family=V,machine_tech='FFF',nozzle_diameter='0.4',default_materials=';'.join(dict.fromkeys(default)),bed_model='',bed_texture='',hotend_model='',url='https://support.zortrax.com/inventure-specification/',default_bed_type='High Temp Plate'))
+        add('machine_model_list','machine',dict(type='machine_model',name=model,model_id='INVENTURE_'+str(i),family=V,machine_tech='FFF',nozzle_diameter='0.4',default_materials=';'.join(dict.fromkeys(default)),bed_model='model/Inventure_visual_tray.stl',bed_texture='model/Inventure_tray.svg',hotend_model='',url='https://support.zortrax.com/inventure-specification/',default_bed_type='High Temp Plate'))
         m=copy.deepcopy(base)
         for k,val in m.items():
             if dual and isinstance(val,list) and len(val)==1 and k.startswith(('extruder_','nozzle_','printer_extruder_','default_nozzle_','retract','deretract','long_retract','wipe','z_hop','grab_length','travel_slope','physical_extruder_map')): m[k]=val*2
@@ -65,6 +65,10 @@ def build(root):
                         if float(val)>200:p[k]='200'
                     except ValueError:pass
             add('process_list','process',p)
+    import shutil
+    model=root/V/'model'; model.mkdir(parents=True,exist_ok=True)
+    for asset in ('Inventure_visual_tray.stl','Inventure_tray.svg'):
+        shutil.copy2(ROOT/'assets'/asset,model/asset)
     write(root/(V+'.json'),cat)
     return cat
 def validate(root,cat):
