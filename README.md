@@ -1,6 +1,6 @@
 # Zortrax Inventure — OrcaSlicer
 
-**R0.2.0 · OrcaSlicer 2.5.x · Experimental / slice-only.**
+**R0.3.0 · OrcaSlicer 2.5.x · Experimental / slice-only.**
 
 Community native presets for [Inventure Klipper R30](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper), based on the [M300 OrcaSlicer project](https://github.com/MarcinKowalik-AGH/Zortrax-m300-Orca-Slicer). Not compatible with OEM firmware. No MCU, host or bootloader changes.
 
@@ -25,6 +25,10 @@ python3 "$HOME/Zortrax-inventure-Orca-Slicer/install.py" --apply
 ```
 Select/Remove printers → Zortrax Inventure → desired mode. Independent vendor namespace preserves M300. Installer builds presets locally from archived exact M300 sources, installs the visual STL and SVG with absolute local paths, and refreshes only the Inventure cache when files change. To generate JSON without installing: `python3 tools/generate.py`. See [installation](docs/INSTALLATION.md), [profiles](docs/PROFILES.md), [validation](docs/VALIDATION.md).
 
+## Filament Manager — experimental R0.3
+
+The existing Git installer now installs a native Orca plugin alongside the profiles and tray. Activate it in Plugins, open the Inventure tab, and connect to the printer's Moonraker address. The plugin detects current host commands/objects, reads T0/T1 source and sensor status, opens existing Load/Unload menus and forwards current tokenized operator prompts. No Klipper or MCU changes, no automatic motion. Native lane_data metadata is read-only in this release; exact RFID/material publication and write-back are not yet qualified. Current R30 T1 load catalogue remains support-only. [Plugin installation and limitations](docs/FILAMENT_MANAGER.md) · [Host compatibility contract](docs/PLUGIN_COMPATIBILITY.md).
+
 ## Qualification
 Slice-only, **not qualified for physical printing**. No actual Orca GUI/CLI or hardware testing. Provisional XY polygon 12–125 × 5–125 mm, not measured common T0/T1 envelope; OEM nominal 135×135×130. No heated bed; zero plate temperatures. Chamber targets provisional. High-temperature references above 270°C marked non-printable; do not bypass host limits. Photo-derived visual tray STL and SVG included; dimensions are estimated, not measured. Head-specific dropdown filtering is not established; use documented selection policy. Reject unsupported G-code and verify R30 preflight.
 
@@ -39,5 +43,7 @@ Pierwsza wersja eksperymentalna do cięcia i kontroli G-code. Trzy tryby, wszyst
 - sources/m300 — exact pinned M300 0.4 JSON snapshots
 - tools/generate.py — deterministic native preset generator + static checks
 - install.py — local isolated install and rollback
+- plugins/inventure.py — local native Orca plugin
+- moonraker/probe.py — read-only compatibility probe
 - docs — selection, validation and installation
 - CURRENT.json / CHANGELOG.md — current baseline

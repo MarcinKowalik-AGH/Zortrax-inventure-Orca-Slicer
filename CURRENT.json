@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "status": "experimental_slice_only",
   "orca_target": "2.5.x",
   "m300_baseline": "56e92845d17380d194312085f7a6dd0276f8360d",
@@ -8,5 +8,13 @@
   "filaments": 32,
   "visual_tray": "photo_estimate",
   "mesh_facets": 424,
-  "hardware_validation": false
+  "hardware_validation": false,
+  "plugin": {
+    "version": "0.3.0",
+    "status": "experimental_unqualified",
+    "install": "integrated",
+    "native_lane_data": "read_only",
+    "host_api": "capability_discovery",
+    "hardware_tested": false
+  }
 }

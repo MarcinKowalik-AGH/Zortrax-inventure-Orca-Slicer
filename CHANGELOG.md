@@ -1,5 +1,10 @@
 # Changelog
 
+## R0.3.0 — 2026-12-03
+- Added experimental native Orca Filament Manager page, direct Moonraker capability discovery and guarded existing material-menu requests.
+- Integrated local plugin installation with profiles/tray and generated exact filament ID map; R0.3 backup format includes plugin.
+- Read-only lane_data inspection, read-only host probe and proposed versioned sync contract. Native publisher, host T1 catalogue expansion and physical testing pending.
+
 ## R0.2.0 — 2026-12-03
 - Added photo-derived watertight visual STL and separate SVG texture for all three modes.
 - Local installer now sets absolute bed asset paths, preserves other vendors, verifies backup, and skips unchanged installs.

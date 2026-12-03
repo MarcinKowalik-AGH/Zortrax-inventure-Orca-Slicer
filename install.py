@@ -3,7 +3,8 @@
 import argparse, datetime, hashlib, json, shutil, subprocess, sys, tempfile
 from pathlib import Path
 from tools.generate import build, validate, V
-PATHS=[Path('system')/(V+'.json'),Path('system')/V,Path('system')/(V+'.opc'),Path('vendor')/V/'model']
+PLUGIN=Path('orca_plugins')/'zortrax_inventure'/'inventure.py'
+PATHS=[Path('system')/(V+'.json'),Path('system')/V,Path('system')/(V+'.opc'),Path('vendor')/V/'model',PLUGIN]
 def checked(root,rel):
     p=root
     for part in rel.parts:
@@ -36,7 +37,7 @@ def main():
         if args.restore:
             source=args.restore.resolve()
             receipt=json.loads((source/'receipt.json').read_text())
-            if receipt.get('schema')!='inventure-r02' or receipt.get('root')!=str(root):raise ValueError('Backup mismatch')
+            if receipt.get('schema')!='inventure-r03' or receipt.get('root')!=str(root):raise ValueError('Backup mismatch')
             for rel in PATHS:
                 if signature(checked(source,rel))!=receipt['before'][str(rel)]:raise ValueError('Damaged backup '+str(rel))
                 if rel!=PATHS[2] and signature(checked(root,rel))!=receipt['after'][str(rel)]:raise ValueError('Active files changed since install; refusing restore')
@@ -50,6 +51,16 @@ def main():
                 obj['bed_custom_model']=str(absolute/'Inventure_visual_tray.stl')
                 obj['bed_custom_texture']=str(absolute/'Inventure_tray.svg')
                 p.write_text(json.dumps(obj,indent=2,ensure_ascii=False)+'\n')
+            plugin_source=Path(__file__).resolve().parent/'plugins'/'inventure.py'
+            code=plugin_source.read_text()
+            materials={}
+            for e in cat['filament_list']:
+                f=json.loads((system/V/e['sub_path']).read_text())
+                materials[f['name'].split(' @')[0]]={'name':f['name'],'id':f['filament_id'],'type':f['filament_type'][0],'support':f['filament_is_support'][0]=='1','printable':f.get('filament_printable',['1'])[0]=='1'}
+            target=stage/PLUGIN;target.parent.mkdir(parents=True,exist_ok=True)
+            if 'CATALOG = {}  # installer embeds exact generated filament catalog' not in code:raise ValueError('Plugin catalog marker missing')
+            code=code.replace('CATALOG = {}  # installer embeds exact generated filament catalog','CATALOG = '+repr(materials),1)
+            compile(code,str(target),'exec');target.write_text(code)
             source=stage
         changed=[rel for rel in PATHS if signature(checked(source,rel))!=signature(checked(root,rel))]
         cache=PATHS[2]
@@ -67,7 +78,7 @@ def main():
             for rel in changed:
                 dest=checked(root,rel);remove(dest);copy(checked(source,rel),dest)
             after={str(rel):signature(checked(root,rel)) for rel in PATHS}
-            (backup/'receipt.json').write_text(json.dumps({'schema':'inventure-r02','root':str(root),'before':before,'after':after},indent=2))
+            (backup/'receipt.json').write_text(json.dumps({'schema':'inventure-r03','root':str(root),'before':before,'after':after},indent=2))
         except Exception:
             for rel in changed:
                 dest=checked(root,rel);remove(dest);copy(backup/rel,dest)
