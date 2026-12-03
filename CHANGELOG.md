@@ -3,7 +3,8 @@
 ## R0.4.0 — 2026-12-03
 - Fixed M300 single-head filament bitmask inheritance; 32 material types, 64 mode-specific presets with stable material IDs.
 - Added dual per-tool vector validation, identity mapping guard, explicit support-base policy and disabled uncalibrated PA override.
-- Further RFID compatibility and runtime validation changes follow in the same revision.
+- Direct updated R30 cassette RFID adapter; separate detected and loaded material, safe native lane publishing candidate, read-only default.
+- Added source-pinned R30 parser tests and official checksum-pinned Orca 2.5.2 CLI slicing workflow.
 
 ## R0.3.0 — 2026-12-03
 - Added experimental native Orca Filament Manager page, direct Moonraker capability discovery and guarded existing material-menu requests.

@@ -14,6 +14,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m compileall -q install.py tools plugins moonraker tests
-      - run: python -m unittest discover -s tests -p test_plugin.py
-      - run: python -m unittest discover -s tests -p test_bridge.py
-      - run: python tests/test_install.py
+      - run: python -m unittest discover -s tests -p 'test_*.py' -v
+      # test_install.py is also executed during unittest discovery (module-level smoke check).

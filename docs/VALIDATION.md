@@ -6,3 +6,6 @@ The published ASCII STL was re-read from GitHub: 424 facets, each edge shared by
 
 ## R0.3 plugin and host sync candidate
 Run `python3 -m unittest discover -s tests -p 'test_plugin.py'` and `python3 -m unittest discover -s tests -p 'test_bridge.py'` plus `python3 tests/test_install.py`. The tests cover fail-closed status, command allowlist, current material prompts, exact ID mapping, foreign-lane ownership, and integrated installation/rollback. GUI, live Moonraker, real RFID and hardware tests remain pending. The publisher requires a future qualified host v1 object and is not enabled by installation.
+
+## R0.4
+See [R0.4 audit](AUDIT_R04.md) for precise source and test evidence. The offline workflow now exercises all regression tests. The pinned real-engine workflow slices actual test jobs and feeds their G-code to the exact R30 pure parser. Do not infer success until workflow evidence is available.

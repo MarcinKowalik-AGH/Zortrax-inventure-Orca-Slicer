@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Actual Orca 2.5.2 smoke slicing; exact pinned R30 parser accepts output.
+No host connection, no physical motion. Do not send these G-codes to hardware.
+"""
+import argparse,json,os,re,struct,subprocess,sys
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
+from tools.generate import build,validate,V
+from r30_parser import parser
+def solid(path,overhang=False):
+    # Extrude a connected 2D x/z polygon along y; watertight test geometry.
+    poly=[(0,0),(8,0),(8,8),(20,8),(20,11),(0,11)] if overhang else [(0,0),(10,0),(10,10),(0,10)]
+    tris=[(0,1,2),(0,2,5),(2,3,4),(2,4,5)] if overhang else [(0,1,2),(0,2,3)]
+    def v(i,y):return (poly[i][0],y,poly[i][1])
+    facets=[]
+    for a,b,c in tris:facets.extend([(v(a,0),v(b,0),v(c,0)),(v(c,10),v(b,10),v(a,10))])
+    for i in range(len(poly)):
+        j=(i+1)%len(poly);facets.extend([(v(i,0),v(i,10),v(j,10)),(v(i,0),v(j,10),v(j,0))])
+    path.write_bytes(b'Inventure synthetic test geometry'.ljust(80,b' ')+struct.pack('<I',len(facets))+b''.join(struct.pack('<12fH',0,0,0,*a,*b,*c,0) for a,b,c in facets))
+def run():
+    ap=argparse.ArgumentParser();ap.add_argument('--orca',required=True);ap.add_argument('--out',type=Path,required=True);a=ap.parse_args()
+    out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
+    source=out/'profiles';cat=build(source);validate(source,cat)
+    def p(name,group):return source/V/group/(name+'.json')
+    cube=out/'cube.stl';other=out/'cube2.stl';over=out/'overhang.stl';solid(cube);solid(other);solid(over,True)
+    base=' @Zortrax Inventure 0.4'
+    cases=[
+        ('single','Single',['Generic PLA'+base],[cube],'1',(0,)),
+        ('multi','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube,other],'1,2',(0,1)),
+        ('t1_only','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube],'2',(1,)),
+        ('support','Dual Support',['Generic PLA'+base+' [Dual Support]','Generic BVOH'+base+' [Dual Support]'],[over],'1',(0,1)),
+    ]
+    prepare=parser();results=[]
+    for label,mode,filaments,models,ids,expected in cases:
+        folder=out/label;folder.mkdir(exist_ok=True)
+        machine=V+' '+mode+' 0.4 nozzle';process='0.20mm Standard @'+machine
+        fpaths=[p(n,'filament') for n in filaments]
+        mp=p(machine,'machine');pp=p(process,'process')
+        effective=folder/'effective.json'
+        cmd=[a.orca,'--load-settings',str(mp)+';'+str(pp),'--load-filaments',';'.join(map(str,fpaths)),
+             '--load-filament-ids',ids,'--filament-map-mode','Manual','--filament-map',','.join(str(i+1) for i in range(len(fpaths))),
+             '--export-settings',str(effective),'--slice','0','--outputdir',str(folder),*map(str,models)]
+        errs=[];actual=None
+        try:
+            proc=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180,
+                env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',WEBKIT_DISABLE_DMABUF_RENDERER='1'))
+            (folder/'orca.log').write_text(proc.stdout)
+            if proc.returncode:errs.append('Orca exit '+str(proc.returncode))
+            files=list(folder.glob('*.gcode'))
+            if len(files)!=1:errs.append('Expected 1 G-code, got '+str(len(files)))
+            else:
+                raw=files[0].read_bytes()
+                plan,prepared=prepare(raw)
+                actual=list(plan.tools)
+                if tuple(plan.tools)!=expected:errs.append('Declared/actual used tools differ from expected: '+str(actual))
+                if plan.first not in expected:errs.append('Unexpected first tool')
+                if any(t is not None and (t<180 or t>270) for t in plan.targets):errs.append('Temperature outside experimental bounds')
+                if re.search(r'(?m)^G28(?:\s|$)',prepared):errs.append('Unexpected slicer homing')
+                if re.search(r'(?m)^M(?:140|190)\s+S(?!0(?:\D|$))',prepared):errs.append('Nonzero bed target')
+            if not effective.exists():errs.append('No effective settings')
+        except Exception as e:errs.append(str(e))
+        result={'case':label,'status':'FAIL' if errs else 'PASS','expected_tools':list(expected),'actual_tools':actual,'errors':errs}
+        results.append(result);print(json.dumps(result),flush=True)
+        (out/'results.json').write_text(json.dumps(results,indent=2)+'\n')
+    print('ORCA_252_SUMMARY',json.dumps({'tests':len(results),'pass':sum(x['status']=='PASS' for x in results),'fail':sum(x['status']=='FAIL' for x in results)}))
+    if any(x['errors'] for x in results):raise SystemExit(1)
+if __name__=='__main__':run()

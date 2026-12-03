@@ -30,7 +30,7 @@ Select/Remove printers → Zortrax Inventure → desired mode. Independent vendo
 The existing Git installer now installs a native Orca plugin alongside the profiles and tray. Activate it in Plugins, open the Inventure tab, and connect to the printer's Moonraker address. The plugin detects current host commands/objects, reads T0/T1 source and sensor status, actual R30 RFID cassette and confirmed loaded material independently, opens existing Load/Unload menus and forwards current tokenized operator prompts. No Klipper or MCU changes, no automatic motion. Native lane_data metadata is read-only in the panel. The optional native sync exporter understands the new R30 RFID status contract, publishes only matching verified cassette and confirmed load, and never writes RFID tags. Default is read-only. External spool identity/write-back and hardware qualification remain pending. Current R30 T1 load catalogue remains support-only. [Plugin installation and limitations](docs/FILAMENT_MANAGER.md) · [Host compatibility contract](docs/PLUGIN_COMPATIBILITY.md).
 
 ## Qualification
-Slice-only, **not qualified for physical printing**. No actual Orca GUI/CLI or hardware testing. Provisional XY polygon 12–125 × 5–125 mm, not measured common T0/T1 envelope; OEM nominal 135×135×130. No heated bed; zero plate temperatures. Chamber targets provisional. High-temperature references above 270°C marked non-printable; do not bypass host limits. Photo-derived visual tray STL and SVG included; dimensions are estimated, not measured. Dual Support uses separate mode-specific material presets and native per-head masks; manual 1:1 map is mandatory. The exact dropdown behavior and G-code expansion still need real Orca validation. Reject unsupported G-code and verify R30 preflight.
+Slice-only, **not qualified for physical printing**. Offline tests are recorded in [R0.4 audit](docs/AUDIT_R04.md); official 2.5.2 CLI workflow results must be checked separately. No hardware or real user GUI test. Provisional XY polygon 12–125 × 5–125 mm, not measured common T0/T1 envelope; OEM nominal 135×135×130. No heated bed; zero plate temperatures. Chamber targets provisional. High-temperature references above 270°C marked non-printable; do not bypass host limits. Photo-derived visual tray STL and SVG included; dimensions are estimated, not measured. Dual Support uses separate mode-specific material presets and native per-head masks; manual 1:1 map is mandatory. The exact dropdown behavior and G-code expansion still need real Orca validation. Reject unsupported G-code and verify R30 preflight.
 
 ## Polski
 Pierwsza wersja eksperymentalna do cięcia i kontroli G-code. Trzy tryby, wszystkie 26 materiałów M300, sześć podporowych. T0/T1 Multicolor korzystają z tych samych materiałów. Dual Support: T0 modelowy, T1 podporowy; maski zgodności T0/T1, lista rozwijana jeszcze niezweryfikowana. Nie uruchamiać wydruku przed kwalifikacją. Instalator nie zmienia drukarki.
@@ -38,6 +38,8 @@ Pierwsza wersja eksperymentalna do cięcia i kontroli G-code. Trzy tryby, wszyst
 ## Visual build tray — R0.2
 
 [Full tray layout](docs/Inventure_tray_layout.svg) · [STL](assets/Inventure_visual_tray.stl) · [Geometry and assumptions](docs/TRAY_GEOMETRY.md). Handle, two rear tabs, nine dark squares, five circular contact fields. The 3 mm thickness and photo scale are estimates. Existing print polygon and firmware are unchanged.
+
+[R0.4 audit and validation](docs/AUDIT_R04.md)
 
 ## Layout
 - sources/m300 — exact pinned M300 0.4 JSON snapshots
