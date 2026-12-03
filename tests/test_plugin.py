@@ -19,6 +19,11 @@ class Tests(unittest.TestCase):
         data['print_stats']['state']='standby';data['inventure_mcu']['inputs_age']=3
         self.assertFalse(m.norm(data,cmd)['load_allowed'])
         self.assertIsNone(m.norm(data,cmd)['tools'][0]['a'])
+    def test_reply_while_service_moves(self):
+        data=self.status();data['idle_timeout']['state']='Printing'
+        snap=m.norm(data,{'INVENTURE_TOOL_MATERIAL':''})
+        self.assertFalse(snap['load_allowed']);self.assertTrue(snap['reply_allowed'])
+        data['print_stats']['state']='printing';self.assertFalse(m.norm(data,{})['reply_allowed'])
     def test_unknown(self):
         self.assertFalse(m.norm({}, {})['load_allowed'])
     def test_allowlist(self):
@@ -33,6 +38,8 @@ class Tests(unittest.TestCase):
         self.assertIsNone(m.parse_prompt(records,101,102))
         self.assertIsNone(m.parse_prompt(records+[r('action:prompt_end')],99,101))
         self.assertIsNone(m.parse_prompt(records,99,300))
+        unrelated=[r('action:prompt_begin Calibration'),r('action:prompt_button Yes|'+cmd),r('action:prompt_show')]
+        self.assertIsNone(m.parse_prompt(unrelated,99,101))
     def test_url(self):
         self.assertEqual(m.endpoint('http://inventure.local:7125/'),'http://inventure.local:7125')
         with self.assertRaises(ValueError):m.endpoint('http://user:pass@printer:7125')

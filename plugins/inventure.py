@@ -55,7 +55,7 @@ class Client:
         return d["result"]
     def query(self):
         names = self.call("/printer/objects/list")["objects"]
-        wanted = ("webhooks","print_stats","idle_timeout","inventure_mcu","inventure_tools",
+        wanted = ("webhooks","gcode","print_stats","idle_timeout","inventure_mcu","inventure_tools",
                   "inventure_filament","inventure_materials","inventure_rfid","inventure_orca_sync")
         chosen = [n for n in wanted if n in names]
         if "inventure_mcu" not in chosen:
@@ -91,13 +91,14 @@ def norm(data, commands, lanes=None):
     fresh=fresh and isinstance(status_age,(int,float)) and 0<=status_age<=.75
     ready=state=="ready" and fresh
     idle_ok=ready and p in ("standby","complete","cancelled") and idle in ("Idle","Ready")
-    load_ok=(idle_ok and board.get("allow_actuators") is True and tools.get("running") is False
-             and jam.get("active") is False and monitor.get("transport_owner") is None
-             and ms.get("session") is None and "INVENTURE_TOOL_MATERIAL" in commands)
+    reply_ok=ready and p in ("standby","complete","cancelled") and board.get("allow_actuators") is True
+    load_ok=(idle_ok and reply_ok and tools.get("running") is False
+             and jam.get("active") is False and "transport_owner" in monitor and monitor["transport_owner"] is None
+             and "session" in ms and ms["session"] is None and "INVENTURE_TOOL_MATERIAL" in commands)
     out={"revision":str(board.get("host_revision") or "unknown"),
          "mcu":str(board.get("mcu_release") or "unknown"),"state":state or "unknown",
          "print_state":p or "unknown","fresh":fresh,"load_allowed":bool(load_ok),
-         "idle":bool(idle_ok),"menu_supported":"INVENTURE_TOOL_MATERIAL" in commands,
+         "idle":bool(idle_ok),"reply_allowed":bool(reply_ok),"menu_supported":"INVENTURE_TOOL_MATERIAL" in commands,
          "status_supported":True,"tools":[]}
     lanes=obj(lanes)
     for i in range(2):
@@ -113,7 +114,7 @@ def norm(data, commands, lanes=None):
              "settings":obj(obj(ms.get("settings")).get(t)),
              "db_material":lane.get("material") or None,"db_color":lane.get("color") or None,
              "db_filament_id":fid,"preset":preset,
-             "identity_status":"Moonraker database, not proof of physical loading" if lane else "not published"})
+             "identity_status":"Moonraker database, not proof of physical loading" if lane else "not available or not published"})
     return out
 
 MENU_RE=re.compile(r"INVENTURE_ZORTRAX OP=CHOOSE TOKEN=[0-9a-f]{32} INDEX=[0-9]{1,2}")
@@ -124,6 +125,7 @@ def allowed_prompt(command):
 def parse_prompt(records, after, now=None):
     """Only complete, fresh prompts emitted after this plugin opened material service."""
     now=time.time() if now is None else now
+    if now-after>620:return None
     prompt=None
     for r in sorted(records,key=lambda x:x.get("time",0)):
         stamp=r.get("time",0)
@@ -143,7 +145,7 @@ def parse_prompt(records, after, now=None):
                 prompt["text"].append(message[19:])
             elif message.startswith("action:prompt_button ") or message.startswith("action:prompt_footer_button "):
                 parts=message.split(" ",1)[1].split("|")
-                if len(parts)>=2 and allowed_prompt(parts[1]):
+                if len(parts)>=2 and allowed_prompt(parts[1]) and parts[0].strip().lower() not in ("back", "return", "main menu") and (not MENU_RE.fullmatch(parts[1]) or re.search(r"material|cassette|cartridge|spool|filament|load|unload|temperature|t[01]",prompt["title"],re.I)):
                     prompt["buttons"].append({"label":parts[0],"command":parts[1]})
             elif message=="action:prompt_show":
                 prompt["shown"]=True
@@ -174,7 +176,7 @@ const $=id=>document.getElementById(id); let connected=false,waiting=false,snap=
 function send(d){window.orca.postMessage(d)}
 function button(parent,label,fn,disabled=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.appendChild(b)}
 function line(parent,t){const p=document.createElement('p');p.textContent=t;parent.appendChild(p)}
-function render(){const c=$('cards');c.replaceChildren();if(!snap)return;
+function render(){const c=$('cards');c.replaceChildren();$('prompt').hidden=true;$('pb').replaceChildren();if(!snap)return;
  for(const t of snap.tools){const box=document.createElement('section');box.className='card';c.appendChild(box);
  const h=document.createElement('h3');h.textContent=t.tool+' · '+t.source;box.appendChild(h);
  line(box,'A / B raw: '+(t.a??'unknown')+' / '+(t.b??'unknown'));
@@ -233,7 +235,7 @@ class Manager:
             self.lock.release();self.reply_ui({"type":"error","message":str(e)})
     def worker(self,typ,d,client,epoch):
         try:
-            commands=client.commands(); data=client.query()
+            data=client.query(); commands=obj(obj(data.get("gcode")).get("commands")) or client.commands()
             snapshot=norm(data,commands,client.lanes())
             msg=""
             if typ=="service":
@@ -247,7 +249,7 @@ class Manager:
                 client.gcode(command)
                 msg="Material service requested; follow the printer's prompts."
             elif typ=="reply":
-                if not snapshot["idle"]:
+                if not snapshot["reply_allowed"]:
                     raise ValueError("Printer state changed; use physical controls/Fluidd")
                 current=parse_prompt(client.prompts(),self.started) if self.started else None
                 if not current or current!=self.last_prompt:
@@ -264,7 +266,7 @@ class Manager:
                 msg="Prompt response sent once. Await printer state."
             if epoch!=self.epoch:return
             if typ in ("service","reply"):
-                data=client.query(); snapshot=norm(data,commands,client.lanes())
+                data=client.query(); commands=obj(obj(data.get("gcode")).get("commands")) or client.commands(); snapshot=norm(data,commands,client.lanes())
             prompt=parse_prompt(client.prompts(),self.started) if self.started else None
             self.last_prompt=prompt
             if epoch==self.epoch:
