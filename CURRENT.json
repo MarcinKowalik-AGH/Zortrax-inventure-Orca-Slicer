@@ -10,12 +10,13 @@
   "mesh_facets": 424,
   "hardware_validation": false,
   "plugin": {
-    "version": "0.3.0",
+    "version": "0.4.0",
     "status": "experimental_unqualified",
     "install": "integrated",
-    "native_lane_data": "read_only_panel; opt-in host publisher candidate requires proposed v1 API",
+    "native_lane_data": "read-only panel; opt-in exporter supports actual R30 RFID and proposed v1 API",
     "host_api": "capability_discovery",
-    "hardware_tested": false
+    "hardware_tested": false,
+    "rfid_host_reference": "05840d06b2279b92521116f07e0b291116e307a6"
   },
   "material_types": 32,
   "profile_audit": "mask variants, identity mapping guard, array lengths"

@@ -10,6 +10,7 @@ from urllib.error import HTTPError
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from tools.generate import build
+from tools.rfid_adapter import rfid_snapshot
 OWNER="zortrax_inventure_sync_v1"
 KEYS=("inventure_t0","inventure_t1")
 class NoRedirect(HTTPRedirectHandler):
@@ -26,7 +27,7 @@ class API:
     def status(self):
         names=self.call("/printer/objects/list")["objects"]
         if "inventure_mcu" not in names:raise ValueError("Not an Inventure host")
-        want=[n for n in ("webhooks","inventure_mcu","inventure_orca_sync") if n in names]
+        want=[n for n in ("webhooks","inventure_mcu","inventure_rfid","inventure_orca_sync") if n in names]
         return self.call("/printer/objects/query?"+"&".join(want))["status"]
     def lanes(self):
         try:return self.call("/server/database/item?namespace=lane_data")["value"]
@@ -42,7 +43,8 @@ def catalog():
         cat=build(Path(tmp)); result={}
         for e in cat["filament_list"]:
             f=json.loads((Path(tmp)/"Zortrax Inventure"/e["sub_path"]).read_text())
-            result[f["name"]]={"id":f["filament_id"],"type":f["filament_type"][0]}
+            if f["name"].endswith(" [Dual Support]"):continue
+            result[f["name"]]={"id":f["filament_id"],"type":f["filament_type"][0],"printable":int(f["filament_printable"][0])!=0}
         return result
 def owned(record):
     return isinstance(record,dict) and record.get("inventure_owner")==OWNER
@@ -50,8 +52,25 @@ def desired(status,materials):
     """Only verified versioned host records; no inference from inlet pins."""
     board=status.get("inventure_mcu",{})
     sync=status.get("inventure_orca_sync")
+    if sync is None:
+        rfid=rfid_snapshot(status)
+        if rfid is None:return None,"R30 RFID / versioned sync API absent or unsupported"
+        result={}
+        for t in rfid:
+            # Export only a host-confirmed load with a matching currently visible tag.
+            if not t["fresh"] or not t["identity_match"]:continue
+            loaded=t["loaded"]; name=loaded["canonical"]+" @Zortrax Inventure 0.4"
+            f=materials.get(name)
+            if not f or f.get("printable") is False:continue
+            color=loaded["color"]
+            if not isinstance(color,str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}",color):color=""
+            idx=t["channel"]
+            result[KEYS[idx]]={"lane":str(idx),"material":f["type"],"filament_id":f["id"],"color":color,
+                "bed_temp":0,"inventure_owner":OWNER,"inventure_generation":loaded["identity"] or loaded["uid"],
+                "inventure_evidence":"rfid_verified_host_loaded","inventure_material":name}
+        return result,"R30 verified cassette + matching confirmed load only"
     if not isinstance(sync,dict) or sync.get("api_version")!=1:
-        return None,"versioned sync API absent or unsupported"
+        return None,"versioned sync API unsupported"
     generation=sync.get("generation")
     if type(generation) not in (str,int) or generation=="":return None,"missing generation"
     age=board.get("status_age")
@@ -69,7 +88,7 @@ def desired(status,materials):
         name=t.get("material_name")
         if not isinstance(name,str):continue
         if name not in materials:name=name+" @Zortrax Inventure 0.4"
-        if name not in materials:continue
+        if name not in materials or materials[name].get("printable") is False:continue
         color=t.get("color")
         if not isinstance(color,str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}",color):color=""
         i=t["tool"];f=materials[name]
@@ -103,7 +122,7 @@ def reconcile(api,wanted,apply):
     return {"conflict":conflict,"operations":[{"op":op,"key":key,"value":val} for op,key,val in ops]}
 def main():
     a=argparse.ArgumentParser(description=__doc__)
-    a.add_argument("--publish",action="store_true",help="opt in to continuous publication; requires supported host API")
+    a.add_argument("--publish",action="store_true",help="opt in to continuous publication; requires supported RFID or host API")
     args=a.parse_args();api=API();materials=catalog()
     status=api.status();want,reason=desired(status,materials)
     if not args.publish:
@@ -114,7 +133,7 @@ def main():
         nonlocal stopping
         stopping=True
     signal.signal(signal.SIGTERM,stop);signal.signal(signal.SIGINT,stop)
-    print("Opt-in publisher: only verified v1 records; no motion.",flush=True)
+    print("Opt-in publisher: only verified RFID/v1 records; no motion.",flush=True)
     # Clear previous-session records before republishing current evidence.
     reconcile(api,{},True)
     try:

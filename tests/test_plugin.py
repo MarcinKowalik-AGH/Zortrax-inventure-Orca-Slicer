@@ -40,6 +40,17 @@ class Tests(unittest.TestCase):
         self.assertIsNone(m.parse_prompt(records,99,300))
         unrelated=[r('action:prompt_begin Calibration'),r('action:prompt_button Yes|'+cmd),r('action:prompt_show')]
         self.assertIsNone(m.parse_prompt(unrelated,99,101))
+    def test_live_rfid_not_db(self):
+        from test_rfid_adapter import RFIDTests
+        data=RFIDTests().status()
+        m.CATALOG={'Z-PLA':{'name':'Z-PLA @Zortrax Inventure 0.4','id':'ivpla','printable':True,'support':False}}
+        snap=m.norm(data,{})
+        self.assertEqual(snap['tools'][0]['loaded_preset'],'Z-PLA @Zortrax Inventure 0.4')
+        self.assertTrue(snap['tools'][0]['rfid']['identity_match'])
+        data['inventure_rfid']['channels'][0]['loaded_material']=None
+        snap=m.norm(data,{})
+        self.assertIsNone(snap['tools'][0]['loaded_preset'])
+        self.assertEqual(snap['tools'][0]['cassette_preset'],'Z-PLA @Zortrax Inventure 0.4')
     def test_url(self):
         self.assertEqual(m.endpoint('http://inventure.local:7125/'),'http://inventure.local:7125')
         with self.assertRaises(ValueError):m.endpoint('http://user:pass@printer:7125')

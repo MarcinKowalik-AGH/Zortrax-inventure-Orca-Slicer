@@ -24,6 +24,14 @@ class Tests(unittest.TestCase):
         s=self.status();s["inventure_mcu"]["status_age"]=10
         self.assertEqual(m.desired(s,{})[0],{})
         del s["inventure_orca_sync"];self.assertIsNone(m.desired(s,{})[0])
+    def test_r30_rfid(self):
+        from test_rfid_adapter import RFIDTests
+        s=RFIDTests().status();mat={'Z-PLA @Zortrax Inventure 0.4':{'id':'exact_id','type':'PLA','printable':True}}
+        want,_=m.desired(s,mat)
+        self.assertEqual(want['inventure_t0']['filament_id'],'exact_id')
+        self.assertEqual(want['inventure_t0']['color'],'') # named color is not invented hex
+        s['inventure_rfid']['channels'][0]['tag']['uid']='different'
+        self.assertEqual(m.desired(s,mat)[0],{})
     def test_foreign(self):
         foreign={"lane1":{"lane":"0","material":"PLA"}}
         a=Fake(foreign);p=m.reconcile(a,{"inventure_t0":{"lane":"0","inventure_owner":m.OWNER}},True)

@@ -5,7 +5,7 @@
 # name = "Zortrax Inventure Filament Manager"
 # description = "Live Inventure T0/T1 status and existing Klipper material service via Moonraker"
 # author = "Zortrax Inventure community project"
-# version = "0.3.0"
+# version = "0.4.0"
 # ///
 """Experimental Orca plugin. No firmware changes; never synthesize motion."""
 import json
@@ -15,9 +15,10 @@ import time
 from urllib.parse import urlsplit, urlencode
 from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler, Request
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 CATALOG = {}  # installer embeds exact generated filament catalog
 OWN = "zortrax_inventure"
+from tools.rfid_adapter import rfid_snapshot, canonical_material  # EMBED_RFID_ADAPTER
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         raise ValueError("Unexpected HTTP redirect; enter Moonraker URL directly")
@@ -101,6 +102,8 @@ def norm(data, commands, lanes=None):
          "idle":bool(idle_ok),"reply_allowed":bool(reply_ok),"menu_supported":"INVENTURE_TOOL_MATERIAL" in commands,
          "status_supported":True,"tools":[]}
     lanes=obj(lanes)
+    rfid=rfid_snapshot(data)
+    out["rfid_schema"]="R30 cartridge status" if rfid is not None else "not available / unknown schema"
     for i in range(2):
         t="T"+str(i)
         hits=[v for v in lanes.values() if isinstance(v,dict) and str(v.get("lane"))==str(i)]
@@ -108,12 +111,18 @@ def norm(data, commands, lanes=None):
         fid=lane.get("filament_id")
         preset=next((v["name"] for v in CATALOG.values() if v.get("id")==fid),None)
         source=src.get(t)
+        rf=rfid[i] if rfid is not None else None
+        exact=CATALOG.get(rf["loaded"]["canonical"],{}) if rf and rf["loaded"] else {}
+        tag_preset=CATALOG.get(rf["tag"]["canonical"],{}) if rf and rf["tag"] else {}
+        if rf is not None:source=rf["source"]
         out["tools"].append({"tool":t,"source":source if source in ("CASSETTE","EXTERNAL") else "UNKNOWN",
              "a":raw.get(t.lower()+"_a") if fresh else None,
              "b":raw.get(t.lower()+"_b") if fresh else None,
              "settings":obj(obj(ms.get("settings")).get(t)),
              "db_material":lane.get("material") or None,"db_color":lane.get("color") or None,
-             "db_filament_id":fid,"preset":preset,
+             "db_filament_id":fid,"preset":preset,"rfid":rf,
+             "loaded_preset":exact.get("name"),"cassette_preset":tag_preset.get("name"),
+             "loaded_printable":exact.get("printable"),"loaded_support":exact.get("support"),
              "identity_status":"Moonraker database, not proof of physical loading" if lane else "not available or not published"})
     return out
 
@@ -165,12 +174,12 @@ body{padding:16px;max-width:1000px;margin:auto} h2{margin:0 0 8px} .row{display:
 small,.muted{color:var(--orca-muted,#888)} input[type=text]{min-width:220px}
 button{margin:3px} pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </style><h2>Zortrax Inventure · Filament Manager</h2>
-<p class="muted">R0.3.0 · experimental · local Moonraker · existing Klipper procedures only</p>
-<div class="row"><input id="host" type="text" placeholder="http://printer-ip:7125"><input id="key" type="password" placeholder="API key (optional, session only)"><button id="connect">Connect</button><button id="disconnect">Disconnect</button><button id="refresh">Refresh</button></div>
+<p class="muted">R0.4.0 · experimental · local Moonraker · existing Klipper procedures only</p>
+<div class="row"><input id="host" type="text" placeholder="http://printer-ip:7125"><input id="key" type="password" placeholder="API key (optional, session only)"><label><input id="control" type="checkbox"> Enable supervised Load / Unload</label><button id="connect">Connect</button><button id="disconnect">Disconnect</button><button id="refresh">Refresh</button></div>
 <p id="status">Disconnected</p><p id="error" role="alert"></p>
 <div class="cards" id="cards"></div>
 <div class="card" id="prompt" hidden><h3 id="pt"></h3><div id="pd"></div><div id="pb"></div></div>
-<p class="muted">A/B are raw inlet sensors, not proof that the nozzle is loaded. Material/color from lane_data are database metadata. No automatic heating, loading or printing. Follow physical operator prompts.</p>
+<p class="muted">RFID detected cassette and host-confirmed loaded material are separate. Tag length is a read-only RFID snapshot, not live consumption. A/B alone do not prove a loaded nozzle. lane_data is separate database metadata. No automatic heating, loading or printing. Follow physical operator prompts.</p>
 <script>
 const $=id=>document.getElementById(id); let connected=false,waiting=false,snap=null,prompt=null,timer=null;
 function send(d){window.orca.postMessage(d)}
@@ -180,24 +189,35 @@ function render(){const c=$('cards');c.replaceChildren();$('prompt').hidden=true
  for(const t of snap.tools){const box=document.createElement('section');box.className='card';c.appendChild(box);
  const h=document.createElement('h3');h.textContent=t.tool+' · '+t.source;box.appendChild(h);
  line(box,'A / B raw: '+(t.a??'unknown')+' / '+(t.b??'unknown'));
+ const rf=t.rfid;
+ if(rf){
+   const fmt=v=>v?v.material+' · '+(v.color??'color unknown')+(v.uid?' · UID '+v.uid:'')+(v.remaining_mm!=null?' · RFID '+(v.remaining_mm/1000).toFixed(1)+' m':''):'unknown / not detected';
+   line(box,'RFID cassette: '+fmt(rf.tag));
+   line(box,'Inlet: '+(rf.inlet===true?'present':rf.inlet===false?'empty':'unknown'));
+   line(box,'Loaded (host): '+fmt(rf.loaded));
+   if(rf.identity_conflict)line(box,'WARNING: visible cassette differs from loaded identity');
+   if(rf.error)line(box,'Reader: '+rf.error);
+   line(box,'Loaded Orca preset: '+(t.loaded_preset??'no exact profile match')+(t.loaded_printable===false?' (REFERENCE ONLY)':''));
+   line(box,'Cassette Orca preset: '+(t.cassette_preset??'no exact profile match'));
+ } else line(box,'RFID: unavailable on this host version');
  line(box,'Material (DB): '+(t.db_material??'unknown')+' · '+(t.db_color??'color unknown'));
  line(box,'Orca preset: '+(t.preset??'no exact ID match'));line(box,'Identity: '+t.identity_status);
  line(box,'Load / unload settings: '+JSON.stringify(t.settings));
  for(const src of ['CASSETTE','EXTERNAL'])for(const action of ['LOAD','UNLOAD'])button(box,src+' '+action,()=>{
  if(waiting)return;if(!confirm('Open '+t.tool+' '+src+' '+action+' on the connected Inventure? Stand by the printer.'))return;
  waiting=true;render();send({type:'service',tool:t.tool,source:src,action:action});
- },waiting||!snap.load_allowed||!!prompt);
+ },waiting||!snap.load_allowed||!!prompt||!snap.control_enabled);
  }
  $('prompt').hidden=!prompt;$('pb').replaceChildren();if(prompt){$('pt').textContent=prompt.title;$('pd').textContent=prompt.text.join('\n');
  prompt.buttons.forEach((b,i)=>button($('pb'),b.label,()=>{if(waiting)return;if(!confirm('Send this current printer prompt response? '+b.label))return;waiting=true;render();send({type:'reply',index:i})},waiting));}
 }
-$('connect').onclick=()=>{if(!confirm('Connect to this local printer and read its status?'))return;waiting=true;send({type:'connect',host:$('host').value,key:$('key').value});$('key').value=''};
+$('connect').onclick=()=>{if(waiting)return;if(!confirm('Connect to this local printer and read its status?'))return;waiting=true;send({type:'connect',host:$('host').value,key:$('key').value,control:$('control').checked});$('key').value=''};
 $('disconnect').onclick=()=>{send({type:'disconnect'});connected=false;waiting=false;snap=null;prompt=null;$('status').textContent='Disconnected';render()};
 $('refresh').onclick=()=>{if(connected&&!waiting){waiting=true;send({type:'refresh'})}};
 window.orca.onMessage(d=>{waiting=false;if(d.type==='config'){$('host').value=d.host||'';return}
  if(d.type==='offline'){connected=false;snap=null;prompt=null;$('status').textContent='Disconnected';$('error').textContent=d.message||'';render();return}
  if(d.type==='error'){$('error').textContent=d.message;snap=null;prompt=null;$('status').textContent='Status unavailable; controls disabled';render();return}
- if(d.type==='state'){connected=true;snap=d.snapshot;prompt=d.prompt||null;$('status').textContent='Host '+snap.revision+' | '+snap.state+' | '+snap.print_state+(snap.fresh?' | live':' | stale');$('error').textContent=d.message||'';render()}
+ if(d.type==='state'){connected=true;snap=d.snapshot;prompt=d.prompt||null;$('status').textContent='Host '+snap.revision+' | '+snap.state+' | '+snap.print_state+(snap.fresh?' | live':' | stale')+' | '+snap.rfid_schema+(snap.control_enabled?' | supervised control':' | read only');$('error').textContent=d.message||'';render()}
 });send({type:'ready'});
 timer=setInterval(()=>{if(connected&&!waiting&&!document.hidden){waiting=true;send({type:'refresh'})}},4000);
 </script>"""
@@ -205,7 +225,7 @@ timer=setInterval(()=>{if(connected&&!waiting&&!document.hidden){waiting=true;se
 class Manager:
     def setup(self):
         self.client=None; self.lock=threading.Lock();self.active=False
-        self.started=0;self.epoch=0;self.last_prompt=None
+        self.started=0;self.epoch=0;self.last_prompt=None;self.control_enabled=False;self.session_deadline=0
     def default_config(self):
         return {"host":""}
     def reply_ui(self,d):
@@ -218,14 +238,14 @@ class Manager:
             except Exception:h=""
             self.reply_ui({"type":"config","host":h});return
         if typ=="disconnect":
-            self.epoch+=1;self.client=None;self.started=0;self.last_prompt=None
+            self.epoch+=1;self.client=None;self.started=0;self.last_prompt=None;self.control_enabled=False;self.session_deadline=0
             self.reply_ui({"type":"offline"});return
         if not self.lock.acquire(False):
             self.reply_ui({"type":"error","message":"Request still running; wait for refresh"});return
         try:
             if typ=="connect":
                 client=Client(d.get("host",""),d.get("key",""))
-                self.epoch+=1;self.client=client;self.started=0;self.last_prompt=None
+                self.epoch+=1;self.client=client;self.started=0;self.last_prompt=None;self.control_enabled=d.get('control') is True;self.session_deadline=0
                 self.save_config(json.dumps({"host":client.base}))
             elif typ not in ("refresh","service","reply") or self.client is None:
                 self.lock.release();self.reply_ui({"type":"offline"});return
@@ -238,6 +258,8 @@ class Manager:
             data=client.query(); commands=obj(obj(data.get("gcode")).get("commands")) or client.commands()
             snapshot=norm(data,commands,client.lanes())
             msg=""
+            if typ in ("service","reply") and not self.control_enabled:
+                raise ValueError("Read-only connection; reconnect with supervised control explicitly enabled")
             if typ=="service":
                 if self.started and self.last_prompt:
                     raise ValueError("Finish the current prompt first")
@@ -245,13 +267,17 @@ class Manager:
                     raise ValueError("Printer is not idle/ready, inputs stale, or material service unavailable")
                 command=service_command(d.get("tool"),d.get("source"),d.get("action"))
                 if epoch!=self.epoch:return
-                self.started=time.time()-1
+                # Never consume a prompt already present before our request.
+                prior=client.prompts()
+                self.started=max([time.time()]+[q.get("time",0)+.000001 for q in prior if type(q.get("time")) in (int,float)])
+                self.session_deadline=time.monotonic()+600
+                self.last_prompt=None
                 client.gcode(command)
                 msg="Material service requested; follow the printer's prompts."
             elif typ=="reply":
                 if not snapshot["reply_allowed"]:
                     raise ValueError("Printer state changed; use physical controls/Fluidd")
-                current=parse_prompt(client.prompts(),self.started) if self.started else None
+                current=parse_prompt(client.prompts(),self.started) if self.started and time.monotonic()<self.session_deadline else None
                 if not current or current!=self.last_prompt:
                     raise ValueError("Prompt changed; refresh before answering")
                 idx=d.get("index")
@@ -267,12 +293,17 @@ class Manager:
             if epoch!=self.epoch:return
             if typ in ("service","reply"):
                 data=client.query(); commands=obj(obj(data.get("gcode")).get("commands")) or client.commands(); snapshot=norm(data,commands,client.lanes())
-            prompt=parse_prompt(client.prompts(),self.started) if self.started else None
+            prompt=parse_prompt(client.prompts(),self.started) if self.started and time.monotonic()<self.session_deadline else None
+            if epoch!=self.epoch:return
             self.last_prompt=prompt
+            snapshot["control_enabled"]=self.control_enabled
             if epoch==self.epoch:
                 self.reply_ui({"type":"state","snapshot":snapshot,"prompt":prompt,"message":msg})
         except Exception as e:
             if epoch==self.epoch:
+                self.last_prompt=None
+                if typ in ("service","reply"):
+                    self.started=0;self.session_deadline=0
                 self.reply_ui({"type":"error","message":str(e)+"; no command is automatically retried."})
         finally:self.lock.release()
 

@@ -61,6 +61,9 @@ def main():
             target=stage/PLUGIN;target.parent.mkdir(parents=True,exist_ok=True)
             if 'CATALOG = {}  # installer embeds exact generated filament catalog' not in code:raise ValueError('Plugin catalog marker missing')
             code=code.replace('CATALOG = {}  # installer embeds exact generated filament catalog','CATALOG = '+repr(materials),1)
+            marker='from tools.rfid_adapter import rfid_snapshot, canonical_material  # EMBED_RFID_ADAPTER'
+            if code.count(marker)!=1:raise ValueError('Plugin RFID adapter marker missing')
+            code=code.replace(marker,(Path(__file__).resolve().parent/'tools'/'rfid_adapter.py').read_text(),1)
             compile(code,str(target),'exec');target.write_text(code)
             source=stage
         changed=[rel for rel in PATHS if signature(checked(source,rel))!=signature(checked(root,rel))]

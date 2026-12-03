@@ -25,7 +25,7 @@ def main():
       'input_age':board.get('inputs_age'),'raw_inputs':{k:v for k,v in board.get('inputs',{}).get('raw',{}).items() if k in ('t0_a','t0_b','t1_a','t1_b')},
       'material_service':board.get('material_service'),'material_object':status.get('inventure_materials'),
       'filament_object':{k:v for k,v in status.get('inventure_filament',{}).items() if k in ('enabled','running','loaded','configured_generation')},
-      'rfid_object_fields':list(status.get('inventure_rfid',{})),'normalized_sync':status.get('inventure_orca_sync'),
+      'rfid_object':status.get('inventure_rfid'),'normalized_sync':status.get('inventure_orca_sync'),
       'lane_keys':list(lanes) if isinstance(lanes,dict) else []}
     print(json.dumps(result,indent=2,default=str))
 if __name__=='__main__':main()
