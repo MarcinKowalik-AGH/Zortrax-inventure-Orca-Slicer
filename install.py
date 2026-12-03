@@ -39,7 +39,7 @@ def main():
             if receipt.get('schema')!='inventure-r02' or receipt.get('root')!=str(root):raise ValueError('Backup mismatch')
             for rel in PATHS:
                 if signature(checked(source,rel))!=receipt['before'][str(rel)]:raise ValueError('Damaged backup '+str(rel))
-                if signature(checked(root,rel))!=receipt['after'][str(rel)]:raise ValueError('Active files changed since install; refusing restore')
+                if rel!=PATHS[2] and signature(checked(root,rel))!=receipt['after'][str(rel)]:raise ValueError('Active files changed since install; refusing restore')
         else:
             system=stage/'system';cat=build(system);validate(system,cat)
             model=stage/'vendor'/V/'model';model.parent.mkdir(parents=True,exist_ok=True)
