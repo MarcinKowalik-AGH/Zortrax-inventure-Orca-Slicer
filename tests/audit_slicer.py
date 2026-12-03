@@ -40,6 +40,18 @@ def run():
         cmd=[a.orca,'--load-settings',str(mp)+';'+str(pp),'--load-filaments',';'.join(map(str,fpaths)),
              '--load-filament-ids',ids,'--filament-map-mode','Manual','--filament-map',','.join(str(i+1) for i in range(len(fpaths))),
              '--arrange','1','--export-settings',str(effective),'--slice','0','--outputdir',str(folder),*map(str,models)]
+        if label=='multi':
+            # CLI auto-arrangement of independently imported STLs can overlap
+            # their first-layer skirts/brims. Use Orca's own explicit assembly
+            # API with 60 mm center spacing, preserving every process setting.
+            assembly=folder/'assembly.json'
+            assembly.write_text(json.dumps({'plates':[{'plate_name':'two_colors','need_arrange':False,
+                'objects':[{'path':str(model),'count':1,'filaments':[i+1],
+                            'pos_x':[38+60*i],'pos_y':[65],'pos_z':[0]} for i,model in enumerate(models)]}]}))
+            cmd=[a.orca,'--load-settings',str(mp)+';'+str(pp),'--load-filaments',';'.join(map(str,fpaths)),
+                 '--filament-map-mode','Manual','--filament-map','1,2',
+                 '--load-assemble-list',str(assembly),'--export-settings',str(effective),
+                 '--slice','0','--outputdir',str(folder)]
         errs=[];actual=None
         try:
             proc=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180,
