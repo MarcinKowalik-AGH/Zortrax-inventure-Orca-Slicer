@@ -11,3 +11,6 @@ Mode-specific masks and 64 presets for 32 materials; per-tool min/max layer heig
 
 ## Evidence
 Prior R0.3 offline CI run 47088814581 passed. After profile fix and RFID adapter, run 47095983645 passed compile, 7 plugin tests, 4 bridge tests and isolated installation/restore. Added independent RFID state tests and pinned R30 parser tests plus actual Orca 2.5.2 CLI smoke workflow, which must be evaluated by its recorded result, not assumed passed. No actual GUI or printer test. A successful CLI slice does not establish hardware qualification.
+
+## Actual engine iteration 1
+Run 47096662939 (official 2.5.2 digest verified): Dual Support passed; Single and T1-only returned -102 (G-code outside printable area; artifact coordinates reached X/Y 130.022 > 125); Multicolor returned -101 (path conflicts, two unarranged objects). Root cause for placement: inherited best_object_pos=20,20 despite Orca 2.5.2 defining normalized [0,1] positioning. Corrected to 0.5,0.5, explicit arrange in test, and added coordinate-bound checks. Existing 12..125 × 5..125 mm polygon unchanged. Re-run actual engine, no bypass of conflict or boundary checks.

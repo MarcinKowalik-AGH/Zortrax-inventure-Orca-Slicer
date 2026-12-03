@@ -4,6 +4,7 @@
 - Fixed M300 single-head filament bitmask inheritance; 32 material types, 64 mode-specific presets with stable material IDs.
 - Added dual per-tool vector validation, identity mapping guard, explicit support-base policy and disabled uncalibrated PA override.
 - Direct updated R30 cassette RFID adapter; separate detected and loaded material, safe native lane publishing candidate, read-only default.
+- Corrected inherited out-of-range best_object_pos to normalized center; actual Orca detected off-bed paths in first iteration. Kept provisional XY limits unchanged.
 - Added source-pinned R30 parser tests and official checksum-pinned Orca 2.5.2 CLI slicing workflow.
 
 ## R0.3.0 — 2026-12-03

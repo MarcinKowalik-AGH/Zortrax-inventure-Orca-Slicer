@@ -39,13 +39,15 @@ def run():
         effective=folder/'effective.json'
         cmd=[a.orca,'--load-settings',str(mp)+';'+str(pp),'--load-filaments',';'.join(map(str,fpaths)),
              '--load-filament-ids',ids,'--filament-map-mode','Manual','--filament-map',','.join(str(i+1) for i in range(len(fpaths))),
-             '--export-settings',str(effective),'--slice','0','--outputdir',str(folder),*map(str,models)]
+             '--arrange','1','--export-settings',str(effective),'--slice','0','--outputdir',str(folder),*map(str,models)]
         errs=[];actual=None
         try:
             proc=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180,
                 env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',WEBKIT_DISABLE_DMABUF_RENDERER='1'))
             (folder/'orca.log').write_text(proc.stdout)
-            if proc.returncode:errs.append('Orca exit '+str(proc.returncode))
+            if proc.returncode:
+                errs.append('Orca exit '+str(proc.returncode))
+                if (folder/'result.json').is_file():errs.append(json.loads((folder/'result.json').read_text()).get('error_string',''))
             files=list(folder.glob('*.gcode'))
             if len(files)!=1:errs.append('Expected 1 G-code, got '+str(len(files)))
             else:
@@ -56,6 +58,15 @@ def run():
                 if plan.first not in expected:errs.append('Unexpected first tool')
                 if any(t is not None and (t<180 or t>270) for t in plan.targets):errs.append('Temperature outside experimental bounds')
                 if re.search(r'(?m)^G28(?:\s|$)',prepared):errs.append('Unexpected slicer homing')
+                limits={'X':(12,125),'Y':(5,125),'Z':(0,130)}
+                for line in prepared.splitlines():
+                    code=line.split(';',1)[0].strip()
+                    if not re.match(r'^G[01]\s',code):continue
+                    for axis,val in re.findall(r'\b([XYZ])([+-]?(?:\d+(?:\.\d*)?|\.\d+))',code):
+                        lo,hi=limits[axis]
+                        if not lo-.001<=float(val)<=hi+.001:
+                            errs.append('Out-of-polygon '+axis+val);break
+                    if errs and errs[-1].startswith('Out-of-polygon'):break
                 if re.search(r'(?m)^M(?:140|190)\s+S(?!0(?:\D|$))',prepared):errs.append('Nonzero bed target')
             if not effective.exists():errs.append('No effective settings')
         except Exception as e:errs.append(str(e))
