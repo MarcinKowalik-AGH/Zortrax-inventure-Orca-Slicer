@@ -14,3 +14,12 @@ Prior R0.3 offline CI run 47088814581 passed. After profile fix and RFID adapter
 
 ## Actual engine iteration 1
 Run 47096662939 (official 2.5.2 digest verified): Dual Support passed; Single and T1-only returned -102 (G-code outside printable area; artifact coordinates reached X/Y 130.022 > 125); Multicolor returned -101 (path conflicts, two unarranged objects). Root cause for placement: inherited best_object_pos=20,20 despite Orca 2.5.2 defining normalized [0,1] positioning. Corrected to 0.5,0.5, explicit arrange in test, and added coordinate-bound checks. Existing 12..125 × 5..125 mm polygon unchanged. Re-run actual engine, no bypass of conflict or boundary checks.
+
+## Actual engine iterations 2–3 — final evidence
+Run 47097174374: Single, T1-only and Dual Support passed after normalizing best_object_pos; Multicolor still returned -101 with auto arrangement. Replaced only the Multicolor test fixture with the tagged Orca assemble-list API, explicit 60 mm spacing, and distinct filament assignments. No printer/process safety checks were relaxed.
+
+Tested source commit: a2c2afcca272f58eb4ff268a04c78de77d51f0fb.
+- [Offline CI PASS](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780670): static checks, mocked plugin, RFID adapter, exporter, exact host parser, isolated installer and restore.
+- [Official Orca 2.5.2 CLI PASS](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780695): four cases, four passes, zero failures. Single T0; Multicolor T0/T1; T1-only T1; Dual Support T0/T1. Actual generated G-code accepted by pinned R30 print-start parser and coordinate checks. Explicit placement is a smoke-test fixture, not a general guarantee of automatic multi-object arrangement.
+
+Qualification remains experimental, slice-only. Native GUI/dropdown behavior, actual Moonraker connection, physical RFID and print motion have not been tested. The evidence commit changes documentation/metadata only.

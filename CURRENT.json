@@ -19,5 +19,38 @@
     "rfid_host_reference": "05840d06b2279b92521116f07e0b291116e307a6"
   },
   "material_types": 32,
-  "profile_audit": "mask variants, identity mapping guard, array lengths"
+  "profile_audit": "mask variants, identity mapping guard, array lengths",
+  "validation": {
+    "tested_commit": "a2c2afcca272f58eb4ff268a04c78de77d51f0fb",
+    "offline": {
+      "run": 47097780670,
+      "status": "PASS",
+      "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780670"
+    },
+    "orca_2_5_2": {
+      "run": 47097780695,
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0,
+      "expected_actual": {
+        "single": [
+          0
+        ],
+        "multi": [
+          0,
+          1
+        ],
+        "t1_only": [
+          1
+        ],
+        "support": [
+          0,
+          1
+        ]
+      },
+      "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780695"
+    },
+    "physical_printer": false,
+    "native_gui": false
+  }
 }

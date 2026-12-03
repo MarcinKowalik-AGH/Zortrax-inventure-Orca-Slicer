@@ -22,3 +22,5 @@
 - 26 pinned M300 materials, 6 support candidates, 3 modes, 18 processes.
 - R30 marker contract; zero bed targets; no slicer offsets.
 - Native Orca loading/slicing and hardware validation pending.
+
+R0.4.0 validation evidence: official Orca 2.5.2 smoke cases 4/4 PASS (Single, Multicolor, T1-only, Dual Support), offline CI PASS. Corrected normalized object position; multicolor fixture uses explicit object spacing. See docs/AUDIT_R04.md. No hardware qualification.
