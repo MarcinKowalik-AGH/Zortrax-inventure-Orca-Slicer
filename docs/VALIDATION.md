@@ -3,3 +3,6 @@ Generator includes static checks: exact 26 M300 sources, 6 support candidates, u
 
 ## R0.2 tray and installer
 The published ASCII STL was re-read from GitHub: 424 facets, each edge shared by two opposite directed facets. Model references and asset copy were checked in the published generator. Run `python3 tests/test_install.py` with Orca closed for an isolated local smoke test; it creates a temporary configuration, verifies the three machine asset paths, catalog counts, unchanged reinstall, cache handling, M300/global sentinel files and restoration. Test script provided; not executed here because the runtime cannot clone GitHub. This is not a GUI/import or physical print validation. R0.2 restore tolerates a recompiled Inventure cache but refuses changed profile/asset files. Old R0.1 backup format is not supported by R0.2 restore.
+
+## R0.3 plugin and host sync candidate
+Run `python3 -m unittest discover -s tests -p 'test_plugin.py'` and `python3 -m unittest discover -s tests -p 'test_bridge.py'` plus `python3 tests/test_install.py`. The tests cover fail-closed status, command allowlist, current material prompts, exact ID mapping, foreign-lane ownership, and integrated installation/rollback. GUI, live Moonraker, real RFID and hardware tests remain pending. The publisher requires a future qualified host v1 object and is not enabled by installation.

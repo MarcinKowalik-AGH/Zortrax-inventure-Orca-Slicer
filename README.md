@@ -27,7 +27,7 @@ Select/Remove printers → Zortrax Inventure → desired mode. Independent vendo
 
 ## Filament Manager — experimental R0.3
 
-The existing Git installer now installs a native Orca plugin alongside the profiles and tray. Activate it in Plugins, open the Inventure tab, and connect to the printer's Moonraker address. The plugin detects current host commands/objects, reads T0/T1 source and sensor status, opens existing Load/Unload menus and forwards current tokenized operator prompts. No Klipper or MCU changes, no automatic motion. Native lane_data metadata is read-only in this release; exact RFID/material publication and write-back are not yet qualified. Current R30 T1 load catalogue remains support-only. [Plugin installation and limitations](docs/FILAMENT_MANAGER.md) · [Host compatibility contract](docs/PLUGIN_COMPATIBILITY.md).
+The existing Git installer now installs a native Orca plugin alongside the profiles and tray. Activate it in Plugins, open the Inventure tab, and connect to the printer's Moonraker address. The plugin detects current host commands/objects, reads T0/T1 source and sensor status, opens existing Load/Unload menus and forwards current tokenized operator prompts. No Klipper or MCU changes, no automatic motion. Native lane_data metadata is read-only in the panel. An optional host publisher candidate for the versioned sync contract is included, but exact RFID/material publication and write-back are not yet qualified on the current R30 host. Current R30 T1 load catalogue remains support-only. [Plugin installation and limitations](docs/FILAMENT_MANAGER.md) · [Host compatibility contract](docs/PLUGIN_COMPATIBILITY.md).
 
 ## Qualification
 Slice-only, **not qualified for physical printing**. No actual Orca GUI/CLI or hardware testing. Provisional XY polygon 12–125 × 5–125 mm, not measured common T0/T1 envelope; OEM nominal 135×135×130. No heated bed; zero plate temperatures. Chamber targets provisional. High-temperature references above 270°C marked non-printable; do not bypass host limits. Photo-derived visual tray STL and SVG included; dimensions are estimated, not measured. Head-specific dropdown filtering is not established; use documented selection policy. Reject unsupported G-code and verify R30 preflight.
@@ -45,5 +45,6 @@ Pierwsza wersja eksperymentalna do cięcia i kontroli G-code. Trzy tryby, wszyst
 - install.py — local isolated install and rollback
 - plugins/inventure.py — local native Orca plugin
 - moonraker/probe.py — read-only compatibility probe
+- moonraker/bridge.py — optional native lane exporter candidate (requires qualified host v1 API)
 - docs — selection, validation and installation
 - CURRENT.json / CHANGELOG.md — current baseline

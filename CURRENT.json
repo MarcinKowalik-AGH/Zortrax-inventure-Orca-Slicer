@@ -13,7 +13,7 @@
     "version": "0.3.0",
     "status": "experimental_unqualified",
     "install": "integrated",
-    "native_lane_data": "read_only",
+    "native_lane_data": "read_only_panel; opt-in host publisher candidate requires proposed v1 API",
     "host_api": "capability_discovery",
     "hardware_tested": false
   }

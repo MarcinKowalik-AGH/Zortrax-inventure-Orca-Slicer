@@ -66,7 +66,7 @@ def main():
         cache=PATHS[2]
         if not args.restore:
             changed=[rel for rel in changed if rel!=cache]
-            if changed and checked(root,cache).exists():changed.append(cache)
+            if any(rel!=PLUGIN for rel in changed) and checked(root,cache).exists():changed.append(cache)
         if not args.apply and not args.restore:
             print('PLAN ONLY:',*[str(x) for x in changed],sep='\n');return
         if not changed:print('Already current; no changes or backup.');return

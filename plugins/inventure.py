@@ -184,12 +184,12 @@ function render(){const c=$('cards');c.replaceChildren();$('prompt').hidden=true
  line(box,'Orca preset: '+(t.preset??'no exact ID match'));line(box,'Identity: '+t.identity_status);
  line(box,'Load / unload settings: '+JSON.stringify(t.settings));
  for(const src of ['CASSETTE','EXTERNAL'])for(const action of ['LOAD','UNLOAD'])button(box,src+' '+action,()=>{
- if(!confirm('Open '+t.tool+' '+src+' '+action+' on the connected Inventure? Stand by the printer.'))return;
+ if(waiting)return;if(!confirm('Open '+t.tool+' '+src+' '+action+' on the connected Inventure? Stand by the printer.'))return;
  waiting=true;render();send({type:'service',tool:t.tool,source:src,action:action});
  },waiting||!snap.load_allowed||!!prompt);
  }
  $('prompt').hidden=!prompt;$('pb').replaceChildren();if(prompt){$('pt').textContent=prompt.title;$('pd').textContent=prompt.text.join('\n');
- prompt.buttons.forEach((b,i)=>button($('pb'),b.label,()=>{if(!confirm('Send this current printer prompt response? '+b.label))return;waiting=true;render();send({type:'reply',index:i})},waiting));}
+ prompt.buttons.forEach((b,i)=>button($('pb'),b.label,()=>{if(waiting)return;if(!confirm('Send this current printer prompt response? '+b.label))return;waiting=true;render();send({type:'reply',index:i})},waiting));}
 }
 $('connect').onclick=()=>{if(!confirm('Connect to this local printer and read its status?'))return;waiting=true;send({type:'connect',host:$('host').value,key:$('key').value});$('key').value=''};
 $('disconnect').onclick=()=>{send({type:'disconnect'});connected=false;waiting=false;snap=null;prompt=null;$('status').textContent='Disconnected';render()};
