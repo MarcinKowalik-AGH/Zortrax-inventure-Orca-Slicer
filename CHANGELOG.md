@@ -1,5 +1,10 @@
 # Changelog
 
+## R0.5.0 — 2026-12-05
+- Adopt current R30 PRINT_START including chamber, auto cassette load and prime.
+- Short P1 by default; selectable full P2; no double purge or tool-change retraction.
+- Host-owned thermal scheduling; exact new host parser and stock tests; real Orca matrix expanded.
+
 ## R0.4.0 — 2026-12-03
 - Fixed M300 single-head filament bitmask inheritance; 32 material types, 64 mode-specific presets with stable material IDs.
 - Added dual per-tool vector validation, identity mapping guard, explicit support-base policy and disabled uncalibrated PA override.

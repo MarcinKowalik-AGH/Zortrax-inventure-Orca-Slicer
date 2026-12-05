@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "status": "experimental_slice_only",
   "orca_target": "2.5.x",
   "m300_baseline": "56e92845d17380d194312085f7a6dd0276f8360d",
@@ -11,7 +11,7 @@
   "hardware_validation": false,
   "plugin": {
     "version": "0.4.0",
-    "status": "experimental_unqualified",
+    "status": "R0.5 integration in progress",
     "install": "integrated",
     "native_lane_data": "read-only panel; opt-in exporter supports actual R30 RFID and proposed v1 API",
     "host_api": "capability_discovery",
@@ -21,36 +21,12 @@
   "material_types": 32,
   "profile_audit": "mask variants, identity mapping guard, array lengths",
   "validation": {
-    "tested_commit": "a2c2afcca272f58eb4ff268a04c78de77d51f0fb",
-    "offline": {
-      "run": 47097780670,
-      "status": "PASS",
-      "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780670"
-    },
-    "orca_2_5_2": {
-      "run": 47097780695,
-      "status": "PASS",
-      "passed": 4,
-      "failed": 0,
-      "expected_actual": {
-        "single": [
-          0
-        ],
-        "multi": [
-          0,
-          1
-        ],
-        "t1_only": [
-          1
-        ],
-        "support": [
-          0,
-          1
-        ]
-      },
-      "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780695"
-    },
-    "physical_printer": false,
-    "native_gui": false
+    "status": "R0.5 tests pending"
+  },
+  "klipper_lifecycle": "c2931fafb7f95bde5fa8fa2f55552e4b62bce2fa",
+  "cleaning": {
+    "default": "P1",
+    "optional": "P2",
+    "startup": "PRINT_START CHAMBER_TEMP LOAD=1 PRIME=1 MESH=AUTO"
   }
 }

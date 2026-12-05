@@ -6,7 +6,7 @@ import argparse,json,os,re,struct,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from tools.generate import build,validate,V
-from r30_parser import parser
+from r30_parser import parser,lifecycle
 def solid(path,overhang=False):
     # Extrude a connected 2D x/z polygon along y; watertight test geometry.
     poly=[(0,0),(8,0),(8,8),(20,8),(20,11),(0,11)] if overhang else [(0,0),(10,0),(10,10),(0,10)]
@@ -21,6 +21,7 @@ def run():
     ap=argparse.ArgumentParser();ap.add_argument('--orca',required=True);ap.add_argument('--out',type=Path,required=True);a=ap.parse_args()
     out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
     source=out/'profiles';cat=build(source);validate(source,cat)
+    full=out/'profiles_full';validate(full,build(full,'full'))
     def p(name,group):return source/V/group/(name+'.json')
     cube=out/'cube.stl';other=out/'cube2.stl';over=out/'overhang.stl';solid(cube);solid(other);solid(over,True)
     base=' @Zortrax Inventure 0.4'
@@ -28,19 +29,22 @@ def run():
         ('single','Single',['Generic PLA'+base],[cube],'1',(0,)),
         ('multi','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube,other],'1,2',(0,1)),
         ('t1_only','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube],'2',(1,)),
+        ('multi_full','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube,other],'1,2',(0,1)),
+        ('chamber','Single',['Generic ABS'+base],[cube],'1',(0,)),
+        ('support_full','Dual Support',['Generic PLA'+base+' [Dual Support]','Generic BVOH'+base+' [Dual Support]'],[over],'1',(0,1)),
         ('support','Dual Support',['Generic PLA'+base+' [Dual Support]','Generic BVOH'+base+' [Dual Support]'],[over],'1',(0,1)),
     ]
-    prepare=parser();results=[]
+    scope=lifecycle();prepare=scope['prepare_file'];results=[]
     for label,mode,filaments,models,ids,expected in cases:
         folder=out/label;folder.mkdir(exist_ok=True)
         machine=V+' '+mode+' 0.4 nozzle';process='0.20mm Standard @'+machine
         fpaths=[p(n,'filament') for n in filaments]
-        mp=p(machine,'machine');pp=p(process,'process')
+        mp=(full if label.endswith('_full') else source)/V/'machine'/(machine+'.json');pp=p(process,'process')
         effective=folder/'effective.json'
         cmd=[a.orca,'--load-settings',str(mp)+';'+str(pp),'--load-filaments',';'.join(map(str,fpaths)),
              '--load-filament-ids',ids,'--filament-map-mode','Manual','--filament-map',','.join(str(i+1) for i in range(len(fpaths))),
              '--arrange','1','--export-settings',str(effective),'--slice','0','--outputdir',str(folder),*map(str,models)]
-        if label=='multi':
+        if label in ('multi','multi_full'):
             # CLI auto-arrangement of independently imported STLs can overlap
             # their first-layer skirts/brims. Use Orca's own explicit assembly
             # API with 60 mm center spacing, preserving every process setting.
@@ -66,6 +70,26 @@ def run():
                 raw=files[0].read_bytes()
                 plan,prepared=prepare(raw)
                 actual=list(plan.tools)
+                if not plan.auto_load or not plan.prime or plan.chamber_target is None:errs.append('Missing host start options')
+                if label=='chamber' and not plan.chamber_target>0:errs.append('Missing positive chamber target')
+                current=plan.first;switches=[];modes=[];body=False
+                for line in prepared.splitlines():
+                    code=line.split(';',1)[0].strip().upper()
+                    if code.startswith('PRINT_START '):body=True;continue
+                    if not body:continue
+                    if code=='PRINT_END':break
+                    m=scope['TOOLS'].fullmatch(code)
+                    if m and int(m[1])!=current:
+                        current=int(m[1]);switches.append(current);modes.append(int(m[2] or 0))
+                want=2 if label.endswith('_full') else 1
+                if len(expected)==2 and (not switches or any(n!=want for n in modes)):errs.append('Wrong cleaning modes '+str(modes))
+                if len(expected)==1 and switches:errs.append('Unexpected physical switch')
+                # Run actual stock parser on every Orca file, with representative purge lengths.
+                stock=scope['stock_requirements'](prepared,plan,[(20,20),(1,2.02),(50,50)],[0,0],False)
+                # Also exercise actual host thermal scheduler; no hardware invoked.
+                scheduled,waits,ranges=scope['schedule_dual_heat'](prepared,plan,[(0,170,310)]*2)
+                if len(expected)==2 and not ranges:errs.append('Host thermal scheduler inactive (slicer may own standby)')
+                prepare(scheduled.encode())
                 if tuple(plan.tools)!=expected:errs.append('Declared/actual used tools differ from expected: '+str(actual))
                 if plan.first not in expected:errs.append('Unexpected first tool')
                 if any(t is not None and (t<180 or t>270) for t in plan.targets):errs.append('Temperature outside experimental bounds')
@@ -82,7 +106,7 @@ def run():
                 if re.search(r'(?m)^M(?:140|190)\s+S(?!0(?:\D|$))',prepared):errs.append('Nonzero bed target')
             if not effective.exists():errs.append('No effective settings')
         except Exception as e:errs.append(str(e))
-        result={'case':label,'status':'FAIL' if errs else 'PASS','expected_tools':list(expected),'actual_tools':actual,'errors':errs}
+        result={'case':label,'status':'FAIL' if errs else 'PASS','expected_tools':list(expected),'actual_tools':actual,'cleaning_modes':modes if actual is not None else [],'errors':errs}
         results.append(result);print(json.dumps(result),flush=True)
         (out/'results.json').write_text(json.dumps(results,indent=2)+'\n')
     print('ORCA_252_SUMMARY',json.dumps({'tests':len(results),'pass':sum(x['status']=='PASS' for x in results),'fail':sum(x['status']=='FAIL' for x in results)}))

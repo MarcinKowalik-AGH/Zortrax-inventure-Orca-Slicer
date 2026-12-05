@@ -28,6 +28,7 @@ def main():
     a=argparse.ArgumentParser(description=__doc__)
     a.add_argument('--config-dir',type=Path,default=Path.home()/'Library/Application Support/OrcaSlicer')
     mode=a.add_mutually_exclusive_group(); mode.add_argument('--apply',action='store_true');mode.add_argument('--restore',type=Path)
+    a.add_argument('--cleaning',choices=('short','full'),default='short',help='Dual tool-change cleaning: P1 short (default) or P2 full')
     args=a.parse_args();root=args.config_dir.resolve()
     if not root.is_dir():raise SystemExit('Orca configuration directory not found')
     if sys.platform=='darwin' and subprocess.run(['pgrep','-if','OrcaSlicer.app/Contents/MacOS'],capture_output=True).returncode==0:raise SystemExit('Quit OrcaSlicer first')
@@ -42,7 +43,7 @@ def main():
                 if signature(checked(source,rel))!=receipt['before'][str(rel)]:raise ValueError('Damaged backup '+str(rel))
                 if rel!=PATHS[2] and signature(checked(root,rel))!=receipt['after'][str(rel)]:raise ValueError('Active files changed since install; refusing restore')
         else:
-            system=stage/'system';cat=build(system);validate(system,cat)
+            system=stage/'system';cat=build(system,args.cleaning);validate(system,cat)
             model=stage/'vendor'/V/'model';model.parent.mkdir(parents=True,exist_ok=True)
             shutil.copytree(system/V/'model',model)
             absolute=root/'vendor'/V/'model'

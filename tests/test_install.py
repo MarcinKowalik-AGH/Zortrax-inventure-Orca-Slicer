@@ -26,6 +26,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert m['printable_area']==['12x5','125x5','125x125','12x125']
     assert plugin.is_file();compile(plugin.read_text(),str(plugin),'exec')
     assert 'Generic PLA @Zortrax Inventure 0.4' in plugin.read_text()
+    for e in cat['machine_list']:
+        m=json.loads((system/V/e['sub_path']).read_text())
+        assert 'LOAD=1 PRIME=1' in m['machine_start_gcode']
+        if 'Dual' in m['name']:assert 'P1' in m['change_filament_gcode']
     cache=system/(V+'.opc');cache.write_text('simulated compiled cache')
     assert 'Already current' in run('--apply')
     assert cache.read_text()=='simulated compiled cache'

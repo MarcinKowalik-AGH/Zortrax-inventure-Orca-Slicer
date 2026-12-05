@@ -1,6 +1,6 @@
 # Zortrax Inventure — OrcaSlicer
 
-**R0.4.0 · OrcaSlicer 2.5.x · Experimental / slice-only.**
+**R0.5.0 · OrcaSlicer 2.5.x · Experimental / slice-only.**
 
 Community native presets for [Inventure Klipper R30](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper), based on the [M300 OrcaSlicer project](https://github.com/MarcinKowalik-AGH/Zortrax-m300-Orca-Slicer). Not compatible with OEM firmware. No MCU, host or bootloader changes.
 
@@ -25,12 +25,16 @@ python3 "$HOME/Zortrax-inventure-Orca-Slicer/install.py" --apply
 ```
 Select/Remove printers → Zortrax Inventure → desired mode. Independent vendor namespace preserves M300. Installer builds presets locally from archived exact M300 sources, installs the visual STL and SVG with absolute local paths, and refreshes only the Inventure cache when files change. To generate JSON without installing: `python3 tools/generate.py`. See [installation](docs/INSTALLATION.md), [profiles](docs/PROFILES.md), [validation](docs/VALIDATION.md).
 
+## R0.5 — current print lifecycle and cleaning
+
+**Requires Inventure Klipper `c2931fa` (2026-12-04) or a compatible later host. Older RC2 does not implement the complete P1/P2 contract.** Start uses `PRINT_START` with actual used tool temperatures, `CHAMBER_TEMP`, `LOAD=1`, `PRIME=1`, `MESH=AUTO`. Dual tool changes call P1 by default; choose P2 by saving a user copy of the printer and replacing P1 with P2 in Change filament G-code, or install with `--apply --cleaning full`. Host owns cleaning/retraction, prime, thermal scheduling, cassette loading and stock accounting. No additional wipe tower. [Lifecycle and cleaning](docs/PRINT_LIFECYCLE_R05.md).
+
 ## Filament Manager — experimental R0.4
 
 The existing Git installer now installs a native Orca plugin alongside the profiles and tray. Activate it in Plugins, open the Inventure tab, and connect to the printer's Moonraker address. The plugin detects current host commands/objects, reads T0/T1 source and sensor status, actual R30 RFID cassette and confirmed loaded material independently, opens existing Load/Unload menus and forwards current tokenized operator prompts. No Klipper or MCU changes, no automatic motion. Native lane_data metadata is read-only in the panel. The optional native sync exporter understands the new R30 RFID status contract, publishes only matching verified cassette and confirmed load, and never writes RFID tags. Default is read-only. External spool identity/write-back and hardware qualification remain pending. Current R30 T1 load catalogue remains support-only. [Plugin installation and limitations](docs/FILAMENT_MANAGER.md) · [Host compatibility contract](docs/PLUGIN_COMPATIBILITY.md).
 
 ## Qualification
-Slice-only, **not qualified for physical printing**. [Offline integration checks PASS](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780670); [official Orca 2.5.2 CLI smoke checks 4/4 PASS](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780695) at tested source a2c2afc. See [R0.4 audit](docs/AUDIT_R04.md). No hardware or real user GUI test. Provisional XY polygon 12–125 × 5–125 mm, not measured common T0/T1 envelope; OEM nominal 135×135×130. No heated bed; zero plate temperatures. Chamber targets provisional. High-temperature references above 270°C marked non-printable; do not bypass host limits. Photo-derived visual tray STL and SVG included; dimensions are estimated, not measured. Dual Support uses separate mode-specific material presets and native per-head masks; manual 1:1 map is mandatory. G-code expansion passed the four real CLI smoke cases; exact GUI dropdown behavior is untested. Reject unsupported G-code and verify R30 preflight.
+Slice-only, **not qualified for physical printing**. R0.4 historical evidence: [Offline integration checks PASS](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780670); [official Orca 2.5.2 CLI smoke checks 4/4 PASS](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47097780695) at tested source a2c2afc. See [R0.4 audit](docs/AUDIT_R04.md). No hardware or real user GUI test. Provisional XY polygon 12–125 × 5–125 mm, not measured common T0/T1 envelope; OEM nominal 135×135×130. No heated bed; zero plate temperatures. Chamber targets provisional. High-temperature references above 270°C marked non-printable; do not bypass host limits. Photo-derived visual tray STL and SVG included; dimensions are estimated, not measured. Dual Support uses separate mode-specific material presets and native per-head masks; manual 1:1 map is mandatory. G-code expansion passed the four real CLI smoke cases; exact GUI dropdown behavior is untested. Reject unsupported G-code and verify R30 preflight.
 
 ## Polski
 Pierwsza wersja eksperymentalna do cięcia i kontroli G-code. Trzy tryby, wszystkie 26 materiałów M300, sześć podporowych. T0/T1 Multicolor korzystają z tych samych materiałów. Dual Support: T0 modelowy, T1 podporowy; maski zgodności T0/T1, lista rozwijana jeszcze niezweryfikowana. Nie uruchamiać wydruku przed kwalifikacją. Instalator nie zmienia drukarki.
