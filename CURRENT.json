@@ -10,13 +10,14 @@
   "mesh_facets": 424,
   "hardware_validation": false,
   "plugin": {
-    "version": "0.4.0",
-    "status": "R0.5 integration in progress",
+    "version": "0.5.0",
+    "status": "experimental; offline tests and real Orca smoke checks; live hardware not tested",
     "install": "integrated",
     "native_lane_data": "read-only panel; opt-in exporter supports actual R30 RFID and proposed v1 API",
     "host_api": "capability_discovery",
     "hardware_tested": false,
-    "rfid_host_reference": "05840d06b2279b92521116f07e0b291116e307a6"
+    "rfid_host_reference": "c2931fafb7f95bde5fa8fa2f55552e4b62bce2fa",
+    "stock": "host effective_remaining_mm and stock_state, no stale fallback"
   },
   "material_types": 32,
   "profile_audit": "mask variants, identity mapping guard, array lengths",

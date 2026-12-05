@@ -32,6 +32,15 @@ class Tests(unittest.TestCase):
         self.assertEqual(want['inventure_t0']['color'],'') # named color is not invented hex
         s['inventure_rfid']['channels'][0]['tag']['uid']='different'
         self.assertEqual(m.desired(s,mat)[0],{})
+    def test_current_ledger(self):
+        from test_rfid_adapter import RFIDTests
+        s=RFIDTests().status();mat={'Z-PLA @Zortrax Inventure 0.4':{'id':'exact_id','type':'PLA','printable':True}}
+        c=s['inventure_rfid']['channels'][0]
+        c['loaded_material'].update(effective_remaining_mm=9950,stock_state='pending')
+        want,_=m.desired(s,mat)
+        self.assertEqual(want['inventure_t0']['inventure_remaining_mm'],9950)
+        c['loaded_material'].update(effective_remaining_mm=None,stock_state='interrupted')
+        self.assertEqual(m.desired(s,mat)[0],{})
     def test_foreign(self):
         foreign={"lane1":{"lane":"0","material":"PLA"}}
         a=Fake(foreign);p=m.reconcile(a,{"inventure_t0":{"lane":"0","inventure_owner":m.OWNER}},True)

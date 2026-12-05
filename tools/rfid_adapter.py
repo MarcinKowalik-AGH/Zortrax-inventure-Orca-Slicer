@@ -1,8 +1,8 @@
-"""Pure adapter for R30 RFID status (2026-12-03, 05840d0)."""
+"""Pure adapter for R30 RFID status (05840d0 and c2931fa)."""
 import math
 import re
 
-RFID_SCHEMA = "r30-cartridge-rfid-20261203"
+RFID_SCHEMA = "r30-cartridge-rfid-20261204"
 def _rf_obj(value):
     return value if isinstance(value,dict) else {}
 def _rf_fresh(age):
@@ -21,10 +21,17 @@ def _rf_tag(value):
     material=_rf_text(value.get("material"))
     if not material:return None
     uid=_rf_text(value.get("uid"))
+    # New host stock ledger is authoritative. Never substitute old tag stock
+    # when effective_remaining_mm is explicitly unavailable.
+    ledger="effective_remaining_mm" in value or "stock_state" in value
+    state=_rf_text(value.get("stock_state")) if ledger else "legacy_tag"
+    effective=_rf_len(value.get("effective_remaining_mm")) if ledger else None
+    if ledger and state not in ("on_tag","pending"):effective=None
     return {"material":material,"canonical":canonical_material(material),
             "color":_rf_text(value.get("color")),"uid":uid,
             "identity":_rf_text(value.get("identity_sha256")),
             "remaining_mm":_rf_len(value.get("remaining_mm")),
+            "effective_remaining_mm":effective,"stock_state":state,"stock_ledger":ledger,
             "stock_status":value.get("stock_status") if type(value.get("stock_status")) is int else None}
 def rfid_snapshot(status):
     """Cassette seen != material loaded. Reject unknown/stale or malformed schemas."""
@@ -45,14 +52,23 @@ def rfid_snapshot(status):
         inlet=c["filament_at_inlet"] if fresh and type(c["filament_at_inlet"]) is bool else None
         tag=_rf_tag(c["tag"]) if fresh and c["ready"] is True and c["error"] is None else None
         loaded=_rf_tag(c["loaded_material"]) if fresh and inlet is True and source=="CASSETTE" else None
+        # The debounced display fields improve UI continuity only. Do not
+        # promote cached display data into authoritative sync or motion gates.
+        display=_rf_obj(c.get("display"))
+        display_inlet=display.get("filament_at_inlet") if fresh and type(display.get("filament_at_inlet")) is bool else None
+        display_tag=_rf_tag(display.get("tag")) if fresh else None
+        display_loaded=_rf_tag(display.get("loaded_material")) if fresh and display_inlet is True and source=="CASSETTE" else None
         # The host can retain a loaded record after removing the cassette.
         # If a different cassette is now visible, never claim it is the loaded one.
         match=bool(tag and loaded and tag["uid"] and loaded["uid"] and tag["uid"].casefold()==loaded["uid"].casefold()
-                   and tag["canonical"]==loaded["canonical"])
+                   and tag["canonical"]==loaded["canonical"]
+                   and (not tag["identity"] or not loaded["identity"] or tag["identity"]==loaded["identity"]))
         conflict=bool(tag and loaded and not match)
         result.append({"tool":c["tool"],"channel":c["channel"],"source":source if fresh else "UNKNOWN",
             "inlet":inlet,"tag":tag,"loaded":loaded,"identity_match":match,"identity_conflict":conflict,
             "error":_rf_text(_rf_obj(c["error"]).get("code")) if fresh else None,
             "module_ok":c.get("module_ok") if fresh else None,"busy":c.get("busy") if fresh else None,
-            "fresh":fresh})
+            "fresh":fresh,"display":{"inlet":display_inlet,"tag":display_tag,"loaded":display_loaded,
+                       "tag_current":bool(fresh and display.get("tag_current") is True)},
+            "stock_write_error":_rf_text(c.get("stock_write_error")) if fresh else None})
     return result

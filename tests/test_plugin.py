@@ -40,6 +40,18 @@ class Tests(unittest.TestCase):
         self.assertIsNone(m.parse_prompt(records,99,300))
         unrelated=[r('action:prompt_begin Calibration'),r('action:prompt_button Yes|'+cmd),r('action:prompt_show')]
         self.assertIsNone(m.parse_prompt(unrelated,99,101))
+    def test_parked_service_gate(self):
+        data=self.status();cmd={'INVENTURE_TOOL_MATERIAL':'','INVENTURE_PAUSE_MATERIAL':''}
+        data['print_stats']['state']='paused'
+        data['inventure_tools']['pause']={'phase':'paused','parked':True,'pcb_cooling':[],'material':None}
+        self.assertTrue(m.norm(data,cmd)['load_allowed'])
+        data['inventure_tools']['pause']['material']='working'
+        self.assertFalse(m.norm(data,cmd)['load_allowed'])
+        self.assertTrue(m.norm(data,cmd)['reply_allowed'])
+        data['inventure_tools']['pause']['parked']=False
+        self.assertFalse(m.norm(data,cmd)['reply_allowed'])
+        data['inventure_tools']['pause']['parked']=True;data['inventure_tools']['pause']['pcb_cooling']=['T0']
+        self.assertFalse(m.norm(data,cmd)['load_allowed'])
     def test_live_rfid_not_db(self):
         from test_rfid_adapter import RFIDTests
         data=RFIDTests().status()

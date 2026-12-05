@@ -59,7 +59,9 @@ def desired(status,materials):
         for t in rfid:
             # Export only a host-confirmed load with a matching currently visible tag.
             if not t["fresh"] or not t["identity_match"]:continue
-            loaded=t["loaded"]; name=loaded["canonical"]+" @Zortrax Inventure 0.4"
+            loaded=t["loaded"]
+            if loaded.get("stock_ledger") and loaded.get("effective_remaining_mm") is None:continue
+            name=loaded["canonical"]+" @Zortrax Inventure 0.4"
             f=materials.get(name)
             if not f or f.get("printable") is False:continue
             color=loaded["color"]
@@ -67,7 +69,8 @@ def desired(status,materials):
             idx=t["channel"]
             result[KEYS[idx]]={"lane":str(idx),"material":f["type"],"filament_id":f["id"],"color":color,
                 "bed_temp":0,"inventure_owner":OWNER,"inventure_generation":loaded["identity"] or loaded["uid"],
-                "inventure_evidence":"rfid_verified_host_loaded","inventure_material":name}
+                "inventure_evidence":"rfid_verified_host_loaded","inventure_material":name,
+                "inventure_remaining_mm":loaded.get("effective_remaining_mm"),"inventure_stock_state":loaded.get("stock_state")}
         return result,"R30 verified cassette + matching confirmed load only"
     if not isinstance(sync,dict) or sync.get("api_version")!=1:
         return None,"versioned sync API unsupported"

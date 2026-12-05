@@ -25,6 +25,25 @@ class RFIDTests(unittest.TestCase):
     def test_stale(self):
         s=self.status();s['inventure_mcu']['inputs_age']=3
         t=rfid_snapshot(s)[0];self.assertIsNone(t['loaded']);self.assertIsNone(t['tag']);self.assertIsNone(t['inlet'])
+    def test_effective_stock(self):
+        s=self.status();c=s['inventure_rfid']['channels'][0]
+        c['loaded_material'].update(effective_remaining_mm=10345.5,stock_state='pending')
+        c['tag'].update(effective_remaining_mm=10345.5,stock_state='pending')
+        t=rfid_snapshot(s)[0]
+        self.assertEqual(t['loaded']['effective_remaining_mm'],10345.5)
+        self.assertEqual(t['loaded']['remaining_mm'],12000)
+        c['loaded_material'].update(effective_remaining_mm=None,stock_state='interrupted')
+        self.assertIsNone(rfid_snapshot(s)[0]['loaded']['effective_remaining_mm'])
+    def test_cached_display_not_authority(self):
+        s=self.status();c=s['inventure_rfid']['channels'][0]
+        c['display']={'tag':dict(c['tag']),'loaded_material':dict(c['loaded_material']),'filament_at_inlet':True,'tag_current':False}
+        c.update(ready=False,tag=None,loaded_material=None,filament_at_inlet=None)
+        r=rfid_snapshot(s)[0]
+        self.assertIsNone(r['tag']);self.assertIsNone(r['loaded'])
+        self.assertIsNotNone(r['display']['loaded']);self.assertFalse(r['identity_match'])
+    def test_identity_conflict(self):
+        s=self.status();s['inventure_rfid']['channels'][0]['tag']['identity_sha256']='other'
+        self.assertTrue(rfid_snapshot(s)[0]['identity_conflict'])
     def test_legacy_and_alias(self):
         s=self.status();del s['inventure_rfid']['channels'][0]['loaded_material']
         self.assertIsNone(rfid_snapshot(s))

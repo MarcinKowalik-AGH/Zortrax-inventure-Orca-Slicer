@@ -5,7 +5,7 @@
 # name = "Zortrax Inventure Filament Manager"
 # description = "Live Inventure T0/T1 status and existing Klipper material service via Moonraker"
 # author = "Zortrax Inventure community project"
-# version = "0.4.0"
+# version = "0.5.0"
 # ///
 """Experimental Orca plugin. No firmware changes; never synthesize motion."""
 import json
@@ -15,7 +15,7 @@ import time
 from urllib.parse import urlsplit, urlencode
 from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler, Request
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 CATALOG = {}  # installer embeds exact generated filament catalog
 OWN = "zortrax_inventure"
 from tools.rfid_adapter import rfid_snapshot, canonical_material  # EMBED_RFID_ADAPTER
@@ -92,18 +92,23 @@ def norm(data, commands, lanes=None):
     fresh=fresh and isinstance(status_age,(int,float)) and 0<=status_age<=.75
     ready=state=="ready" and fresh
     idle_ok=ready and p in ("standby","complete","cancelled") and idle in ("Idle","Ready")
-    reply_ok=ready and p in ("standby","complete","cancelled") and board.get("allow_actuators") is True
+    pause=obj(tools.get("pause"))
+    parked_service=(p=="paused" and pause.get("phase")=="paused" and pause.get("parked") is True
+                    and not pause.get("pcb_cooling") and "INVENTURE_PAUSE_MATERIAL" in commands)
+    reply_ok=ready and (p in ("standby","complete","cancelled") or parked_service) and board.get("allow_actuators") is True
     load_ok=(idle_ok and reply_ok and tools.get("running") is False
              and jam.get("active") is False and "transport_owner" in monitor and monitor["transport_owner"] is None
              and "session" in ms and ms["session"] is None and "INVENTURE_TOOL_MATERIAL" in commands)
+    load_ok=load_ok or (parked_service and reply_ok and pause.get("material") is None and "INVENTURE_TOOL_MATERIAL" in commands)
     out={"revision":str(board.get("host_revision") or "unknown"),
          "mcu":str(board.get("mcu_release") or "unknown"),"state":state or "unknown",
          "print_state":p or "unknown","fresh":fresh,"load_allowed":bool(load_ok),
-         "idle":bool(idle_ok),"reply_allowed":bool(reply_ok),"menu_supported":"INVENTURE_TOOL_MATERIAL" in commands,
+         "idle":bool(idle_ok),"reply_allowed":bool(reply_ok),"parked_service":bool(parked_service),"pause":pause,"menu_supported":"INVENTURE_TOOL_MATERIAL" in commands,
          "status_supported":True,"tools":[]}
     lanes=obj(lanes)
     rfid=rfid_snapshot(data)
     out["rfid_schema"]="R30 cartridge status" if rfid is not None else "not available / unknown schema"
+    out["stock_error"]=obj(data.get("inventure_rfid")).get("stock_error")
     for i in range(2):
         t="T"+str(i)
         hits=[v for v in lanes.values() if isinstance(v,dict) and str(v.get("lane"))==str(i)]
@@ -174,12 +179,12 @@ body{padding:16px;max-width:1000px;margin:auto} h2{margin:0 0 8px} .row{display:
 small,.muted{color:var(--orca-muted,#888)} input[type=text]{min-width:220px}
 button{margin:3px} pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </style><h2>Zortrax Inventure · Filament Manager</h2>
-<p class="muted">R0.4.0 · experimental · local Moonraker · existing Klipper procedures only</p>
+<p class="muted">R0.5.0 · experimental · local Moonraker · existing Klipper procedures only</p>
 <div class="row"><input id="host" type="text" placeholder="http://printer-ip:7125"><input id="key" type="password" placeholder="API key (optional, session only)"><label><input id="control" type="checkbox"> Enable supervised Load / Unload</label><button id="connect">Connect</button><button id="disconnect">Disconnect</button><button id="refresh">Refresh</button></div>
 <p id="status">Disconnected</p><p id="error" role="alert"></p>
 <div class="cards" id="cards"></div>
 <div class="card" id="prompt" hidden><h3 id="pt"></h3><div id="pd"></div><div id="pb"></div></div>
-<p class="muted">RFID detected cassette and host-confirmed loaded material are separate. Tag length is a read-only RFID snapshot, not live consumption. A/B alone do not prove a loaded nozzle. lane_data is separate database metadata. No automatic heating, loading or printing. Follow physical operator prompts.</p>
+<p class="muted">RFID cassette and confirmed loaded material are separate. Effective stock is calculated by Klipper including pending extrusion/cleaning; unavailable ledger stock is never replaced with an old tag value. A/B alone do not prove a loaded nozzle. lane_data is separate database metadata. No automatic heating, loading or printing. Follow physical operator prompts.</p>
 <script>
 const $=id=>document.getElementById(id); let connected=false,waiting=false,snap=null,prompt=null,timer=null;
 function send(d){window.orca.postMessage(d)}
@@ -191,25 +196,32 @@ function render(){const c=$('cards');c.replaceChildren();$('prompt').hidden=true
  line(box,'A / B raw: '+(t.a??'unknown')+' / '+(t.b??'unknown'));
  const rf=t.rfid;
  if(rf){
-   const fmt=v=>v?v.material+' · '+(v.color??'color unknown')+(v.uid?' · UID '+v.uid:'')+(v.remaining_mm!=null?' · RFID '+(v.remaining_mm/1000).toFixed(1)+' m':''):'unknown / not detected';
+   const fmt=v=>{if(!v)return 'unknown / not detected';
+     const length=v.stock_ledger?(v.effective_remaining_mm==null?'stock unavailable ('+v.stock_state+')':(v.effective_remaining_mm/1000).toFixed(2)+' m effective ('+v.stock_state+')'):(v.remaining_mm==null?'stock unknown':(v.remaining_mm/1000).toFixed(2)+' m on tag (legacy)');
+     return v.material+' · '+(v.color??'color unknown')+(v.uid?' · UID '+v.uid:'')+' · '+length;};
    line(box,'RFID cassette: '+fmt(rf.tag));
    line(box,'Inlet: '+(rf.inlet===true?'present':rf.inlet===false?'empty':'unknown'));
    line(box,'Loaded (host): '+fmt(rf.loaded));
+   if(!rf.tag&&rf.display.tag)line(box,'Last display sample (not sync evidence): '+fmt(rf.display.tag));
+   if(!rf.loaded&&rf.display.loaded)line(box,'Last loaded display (not sync evidence): '+fmt(rf.display.loaded));
+   if(rf.stock_write_error)line(box,'Stock writeback: '+rf.stock_write_error);
    if(rf.identity_conflict)line(box,'WARNING: visible cassette differs from loaded identity');
    if(rf.error)line(box,'Reader: '+rf.error);
+   if(snap.stock_error)line(box,'Stock journal: '+snap.stock_error);
    line(box,'Loaded Orca preset: '+(t.loaded_preset??'no exact profile match')+(t.loaded_printable===false?' (REFERENCE ONLY)':''));
    line(box,'Cassette Orca preset: '+(t.cassette_preset??'no exact profile match'));
  } else line(box,'RFID: unavailable on this host version');
  line(box,'Material (DB): '+(t.db_material??'unknown')+' · '+(t.db_color??'color unknown'));
  line(box,'Orca preset: '+(t.preset??'no exact ID match'));line(box,'Identity: '+t.identity_status);
  line(box,'Load / unload settings: '+JSON.stringify(t.settings));
+ if(snap.parked_service)line(box,'Print parked · use existing host filament procedure; resume via Fluidd/OLED');
  for(const src of ['CASSETTE','EXTERNAL'])for(const action of ['LOAD','UNLOAD'])button(box,src+' '+action,()=>{
  if(waiting)return;if(!confirm('Open '+t.tool+' '+src+' '+action+' on the connected Inventure? Stand by the printer.'))return;
  waiting=true;render();send({type:'service',tool:t.tool,source:src,action:action});
  },waiting||!snap.load_allowed||!!prompt||!snap.control_enabled);
  }
  $('prompt').hidden=!prompt;$('pb').replaceChildren();if(prompt){$('pt').textContent=prompt.title;$('pd').textContent=prompt.text.join('\n');
- prompt.buttons.forEach((b,i)=>button($('pb'),b.label,()=>{if(waiting)return;if(!confirm('Send this current printer prompt response? '+b.label))return;waiting=true;render();send({type:'reply',index:i})},waiting));}
+ prompt.buttons.forEach((b,i)=>button($('pb'),b.label,()=>{if(waiting)return;if(!confirm('Send this current printer prompt response? '+b.label))return;waiting=true;render();send({type:'reply',index:i})},waiting||!snap.reply_allowed||!snap.control_enabled));}
 }
 $('connect').onclick=()=>{if(waiting)return;if(!confirm('Connect to this local printer and read its status?'))return;waiting=true;send({type:'connect',host:$('host').value,key:$('key').value,control:$('control').checked});$('key').value=''};
 $('disconnect').onclick=()=>{send({type:'disconnect'});connected=false;waiting=false;snap=null;prompt=null;$('status').textContent='Disconnected';render()};
@@ -261,10 +273,12 @@ class Manager:
             if typ in ("service","reply") and not self.control_enabled:
                 raise ValueError("Read-only connection; reconnect with supervised control explicitly enabled")
             if typ=="service":
+                if snapshot["parked_service"] and snapshot["pause"].get("material") is not None:
+                    raise ValueError("Finish the active paused material session on Fluidd/OLED")
                 if self.started and self.last_prompt:
                     raise ValueError("Finish the current prompt first")
                 if not snapshot["load_allowed"]:
-                    raise ValueError("Printer is not idle/ready, inputs stale, or material service unavailable")
+                    raise ValueError("Printer not idle or safely parked, stale inputs, or material service unavailable")
                 command=service_command(d.get("tool"),d.get("source"),d.get("action"))
                 if epoch!=self.epoch:return
                 # Never consume a prompt already present before our request.
