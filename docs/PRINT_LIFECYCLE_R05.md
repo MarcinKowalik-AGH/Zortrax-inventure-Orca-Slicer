@@ -29,3 +29,20 @@ T{next_extruder}
 First real-engine audit run 47511738844: all P1/P2 selections and stock parsing worked, but four dual cases failed the thermal scheduler assertion. Actual output contained M104 for both heads at layer transition. R0.5 fixes the command ordering rather than hiding that discrepancy. The repeated test checks working target before each switch, outgoing temperature while retracting, standby only after switch, and no competing host scheduler.
 
 Real-engine iteration 2 (47512148672): explicit nozzle targets and standby order worked; Dual Support short/full passed. The two multicolor checks falsely rejected `M106` inserted by Orca's fan mover between incoming M104 and Tn. Validation now permits only M106/M107 within the custom block, not motion or nozzle target changes. It additionally compares the short/full model-motion stream hashes and host stock fixture estimates; P2 must not alter model paths.
+
+## Final R0.5 evidence
+Tested source commit `c8ebd5900bca8af6776b38bd90cbc6fdcf558710`.
+
+| Scenario | Cleaning | Switches | Result |
+|---|---|---:|---|
+| Single T0 | startup | 0 | PASS |
+| T1 only | startup | 0 | PASS |
+| Single ABS heated chamber | startup | 0 | PASS |
+| Dual Multicolor | P1 | 50 | PASS |
+| Dual Multicolor | P2 | 50 | PASS |
+| Dual Support | P1 | 39 | PASS |
+| Dual Support | P2 | 39 | PASS |
+
+- [Real Orca 2.5.2 run](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372203): 7/7. Actual generated G-code passed pinned R30 parser, used-tool checks, thermal ordering, bounds, and stock parser. Short/full model-motion SHA256 identical for both dual fixtures. Stock fixture uses representative purge lengths, not a physical consumption measurement.
+- [Offline CI](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372210): 25/25, plus isolated install/update/restore check.
+- No native GUI or live printer qualification. The host repository and firmware were not changed. The evidence commit changes docs and metadata only.

@@ -29,3 +29,5 @@
 - Native Orca loading/slicing and hardware validation pending.
 
 R0.4.0 validation evidence: official Orca 2.5.2 smoke cases 4/4 PASS (Single, Multicolor, T1-only, Dual Support), offline CI PASS. Corrected normalized object position; multicolor fixture uses explicit object spacing. See docs/AUDIT_R04.md. No hardware qualification.
+
+R0.5 final software evidence: 25 offline tests PASS, 7 actual Orca 2.5.2 slice cases PASS. Short/full model paths identical, stock parser reflects cleaning differences. See docs/PRINT_LIFECYCLE_R05.md.

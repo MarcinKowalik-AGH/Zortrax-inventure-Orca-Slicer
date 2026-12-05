@@ -11,7 +11,7 @@
   "hardware_validation": false,
   "plugin": {
     "version": "0.5.0",
-    "status": "experimental; offline tests and real Orca smoke checks; live hardware not tested",
+    "status": "offline tested; native Orca GUI and live printer not qualified",
     "install": "integrated",
     "native_lane_data": "read-only panel; opt-in exporter supports actual R30 RFID and proposed v1 API",
     "host_api": "capability_discovery",
@@ -22,7 +22,104 @@
   "material_types": 32,
   "profile_audit": "mask variants, identity mapping guard, array lengths",
   "validation": {
-    "status": "R0.5 tests pending"
+    "revision": "0.5.0",
+    "tested_commit": "c8ebd5900bca8af6776b38bd90cbc6fdcf558710",
+    "klipper_source": "c2931fafb7f95bde5fa8fa2f55552e4b62bce2fa",
+    "offline": {
+      "status": "PASS",
+      "tests": 25,
+      "run": 47512372210,
+      "installer": "PASS",
+      "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372210"
+    },
+    "orca_2_5_2": {
+      "status": "PASS",
+      "tests": 7,
+      "passed": 7,
+      "failed": 0,
+      "run": 47512372203,
+      "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372203",
+      "cases": [
+        {
+          "name": "single",
+          "tools": [
+            0
+          ],
+          "switches": 0
+        },
+        {
+          "name": "t1_only",
+          "tools": [
+            1
+          ],
+          "switches": 0
+        },
+        {
+          "name": "chamber",
+          "tools": [
+            0
+          ],
+          "switches": 0
+        },
+        {
+          "name": "multi",
+          "tools": [
+            0,
+            1
+          ],
+          "cycle": 1,
+          "switches": 50,
+          "stock_fixture_mm": [
+            393,
+            289
+          ]
+        },
+        {
+          "name": "multi_full",
+          "tools": [
+            0,
+            1
+          ],
+          "cycle": 2,
+          "switches": 50,
+          "stock_fixture_mm": [
+            1405,
+            1292
+          ]
+        },
+        {
+          "name": "support",
+          "tools": [
+            0,
+            1
+          ],
+          "cycle": 1,
+          "switches": 39,
+          "stock_fixture_mm": [
+            346,
+            337
+          ]
+        },
+        {
+          "name": "support_full",
+          "tools": [
+            0,
+            1
+          ],
+          "cycle": 2,
+          "switches": 39,
+          "stock_fixture_mm": [
+            1163,
+            1096
+          ]
+        }
+      ],
+      "same_model_motion_short_full": true,
+      "stock_fixture_only": true
+    },
+    "hardware": false,
+    "live_plugin": false,
+    "native_gui": false
   },
   "klipper_lifecycle": "c2931fafb7f95bde5fa8fa2f55552e4b62bce2fa",
   "cleaning": {
