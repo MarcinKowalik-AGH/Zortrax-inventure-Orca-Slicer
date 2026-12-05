@@ -94,7 +94,7 @@ def norm(data, commands, lanes=None):
     idle_ok=ready and p in ("standby","complete","cancelled") and idle in ("Idle","Ready")
     pause=obj(tools.get("pause"))
     parked_service=(p=="paused" and pause.get("phase")=="paused" and pause.get("parked") is True
-                    and not pause.get("pcb_cooling") and "INVENTURE_PAUSE_MATERIAL" in commands)
+                    and {"pcb_cooling","material"}<=pause.keys() and not pause.get("pcb_cooling") and "INVENTURE_PAUSE_MATERIAL" in commands)
     reply_ok=ready and (p in ("standby","complete","cancelled") or parked_service) and board.get("allow_actuators") is True
     load_ok=(idle_ok and reply_ok and tools.get("running") is False
              and jam.get("active") is False and "transport_owner" in monitor and monitor["transport_owner"] is None

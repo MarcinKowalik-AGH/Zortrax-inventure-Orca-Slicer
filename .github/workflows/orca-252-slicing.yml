@@ -26,7 +26,7 @@ jobs:
           echo '22fa88884dec3fdbd29e90cba9912fcff6fb57a60b1bdc1a6c189c61a6b0a870  Orca.AppImage' | sha256sum -c -
           chmod +x Orca.AppImage
           ./Orca.AppImage --appimage-extract >/dev/null
-      - name: Slice four actual test jobs and run pinned R30 print-start parser
+      - name: Slice seven actual test jobs and run pinned R30 print-start parser
         run: xvfb-run -a python tests/audit_slicer.py --orca "$RUNNER_TEMP/orca/squashfs-root/AppRun" --out "$PWD/out/slicing"
       - name: Retain evidence
         if: always()

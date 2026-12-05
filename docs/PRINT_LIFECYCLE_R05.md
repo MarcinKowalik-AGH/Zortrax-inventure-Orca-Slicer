@@ -27,3 +27,5 @@ T{next_extruder}
 - Older hosts may reject new start parameters or P1/P2. Update the host independently; installer never flashes or changes Klipper. No hardware qualification.
 
 First real-engine audit run 47511738844: all P1/P2 selections and stock parsing worked, but four dual cases failed the thermal scheduler assertion. Actual output contained M104 for both heads at layer transition. R0.5 fixes the command ordering rather than hiding that discrepancy. The repeated test checks working target before each switch, outgoing temperature while retracting, standby only after switch, and no competing host scheduler.
+
+Real-engine iteration 2 (47512148672): explicit nozzle targets and standby order worked; Dual Support short/full passed. The two multicolor checks falsely rejected `M106` inserted by Orca's fan mover between incoming M104 and Tn. Validation now permits only M106/M107 within the custom block, not motion or nozzle target changes. It additionally compares the short/full model-motion stream hashes and host stock fixture estimates; P2 must not alter model paths.

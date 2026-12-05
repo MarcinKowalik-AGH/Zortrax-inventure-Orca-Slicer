@@ -2,7 +2,7 @@
 """Actual Orca 2.5.2 smoke slicing; exact pinned R30 parser accepts output.
 No host connection, no physical motion. Do not send these G-codes to hardware.
 """
-import argparse,json,os,re,struct,subprocess,sys
+import argparse,hashlib,json,os,re,struct,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from tools.generate import build,validate,V
@@ -56,7 +56,7 @@ def run():
                  '--filament-map-mode','Manual','--filament-map','1,2',
                  '--load-assemble-list',str(assembly),'--export-settings',str(effective),
                  '--slice','0','--outputdir',str(folder)]
-        errs=[];actual=None
+        errs=[];actual=None;modes=[];stock=None;motion_hash=None
         try:
             proc=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180,
                 env=dict(os.environ,LIBGL_ALWAYS_SOFTWARE='1',WEBKIT_DISABLE_DMABUF_RENDERER='1'))
@@ -80,6 +80,9 @@ def run():
                     if not body:continue
                     if code=='PRINT_END':break
                     if not code:continue
+                    # Orca fan mover may insert only fan setpoints inside the
+                    # custom block. They do not alter nozzle heat or coordinates.
+                    if re.fullmatch(r'M(?:106|107)(?:\s.*)?',code):continue
                     if await_standby is not None:
                         outgoing,prior=await_standby
                         temp=scope['NOZZLE_TEMP'].match(code)
@@ -109,6 +112,8 @@ def run():
                 if len(expected)==1 and switches:errs.append('Unexpected physical switch')
                 # Run actual stock parser on every Orca file, with representative purge lengths.
                 stock=scope['stock_requirements'](prepared,plan,[(20,20),(1,2.02),(50,50)],[0,0],False)
+                motion_hash=hashlib.sha256('\n'.join(line.split(';',1)[0].strip() for line in prepared.splitlines() if re.match(r'^G[01]\s',line)).encode()).hexdigest()
+                if await_standby is not None:errs.append('Last tool change missing standby')
                 # Explicit inactive targets are a documented R30 fallback:
                 # no second independent schedule; host still waits at P1/P2.
                 scheduled,waits,ranges=scope['schedule_dual_heat'](prepared,plan,[(0,170,310)]*2)
@@ -130,9 +135,18 @@ def run():
                 if re.search(r'(?m)^M(?:140|190)\s+S(?!0(?:\D|$))',prepared):errs.append('Nonzero bed target')
             if not effective.exists():errs.append('No effective settings')
         except Exception as e:errs.append(str(e))
-        result={'case':label,'status':'FAIL' if errs else 'PASS','expected_tools':list(expected),'actual_tools':actual,'cleaning_modes':modes if actual is not None else [],'errors':errs}
+        result={'case':label,'status':'FAIL' if errs else 'PASS','expected_tools':list(expected),'actual_tools':actual,'cleaning_modes':sorted(set(modes)),'switches':len(modes),'stock_fixture_mm':stock,'model_motion_sha256':motion_hash,'errors':errs}
         results.append(result);print(json.dumps(result),flush=True)
         (out/'results.json').write_text(json.dumps(results,indent=2)+'\n')
+    by_case={r['case']:r for r in results}
+    for base_case in ('multi','support'):
+        short,long=by_case[base_case],by_case[base_case+'_full']
+        if short['status']==long['status']=='PASS':
+            if short['model_motion_sha256']!=long['model_motion_sha256'] or short['switches']!=long['switches']:
+                long['errors'].append('P2 changes model path or number of switches');long['status']='FAIL'
+            if not all(b>a for a,b in zip(short['stock_fixture_mm'],long['stock_fixture_mm'])):
+                long['errors'].append('Full cleaning stock fixture must exceed short cleaning for both used tools');long['status']='FAIL'
+    (out/'results.json').write_text(json.dumps(results,indent=2)+'\n')
     print('ORCA_252_SUMMARY',json.dumps({'tests':len(results),'pass':sum(x['status']=='PASS' for x in results),'fail':sum(x['status']=='FAIL' for x in results)}))
     if any(x['errors'] for x in results):raise SystemExit(1)
 if __name__=='__main__':run()
