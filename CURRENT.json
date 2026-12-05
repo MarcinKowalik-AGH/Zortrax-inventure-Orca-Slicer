@@ -28,6 +28,7 @@
   "cleaning": {
     "default": "P1",
     "optional": "P2",
-    "startup": "PRINT_START CHAMBER_TEMP LOAD=1 PRIME=1 MESH=AUTO"
+    "startup": "PRINT_START CHAMBER_TEMP LOAD=1 PRIME=1 MESH=AUTO",
+    "thermal": "explicit incoming working target before P1/P2, outgoing standby after; R30 waits; no predictive 8s lead for these files"
   }
 }

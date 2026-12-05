@@ -27,7 +27,7 @@ Select/Remove printers → Zortrax Inventure → desired mode. Independent vendo
 
 ## R0.5 — current print lifecycle and cleaning
 
-**Requires Inventure Klipper `c2931fa` (2026-12-04) or a compatible later host. Older RC2 does not implement the complete P1/P2 contract.** Start uses `PRINT_START` with actual used tool temperatures, `CHAMBER_TEMP`, `LOAD=1`, `PRIME=1`, `MESH=AUTO`. Dual tool changes call P1 by default; choose P2 by saving a user copy of the printer and replacing P1 with P2 in Change filament G-code, or install with `--apply --cleaning full`. Host owns cleaning/retraction, prime, thermal scheduling, cassette loading and stock accounting. No additional wipe tower. [Lifecycle and cleaning](docs/PRINT_LIFECYCLE_R05.md).
+**Requires Inventure Klipper `c2931fa` (2026-12-04) or a compatible later host. Older RC2 does not implement the complete P1/P2 contract.** Start uses `PRINT_START` with actual used tool temperatures, `CHAMBER_TEMP`, `LOAD=1`, `PRIME=1`, `MESH=AUTO`. Dual tool changes call P1 by default; choose P2 by saving a user copy of the printer and replacing P1 with P2 in Change filament G-code, or install with `--apply --cleaning full`. Host owns cleaning/retraction, prime, temperature readiness, cassette loading and stock accounting. Explicit Orca temperature targets keep outgoing nozzle hot until the switch, then lower it to standby. No additional wipe tower. [Lifecycle and cleaning](docs/PRINT_LIFECYCLE_R05.md).
 
 ## Filament Manager — experimental R0.4
 

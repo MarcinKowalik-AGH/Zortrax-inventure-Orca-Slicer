@@ -7,13 +7,23 @@ Source: https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper/blob/c293
 - Dual default Change filament G-code:
 ```gcode
 {if layer_num >= 0}
+M104 T{next_extruder} S{new_filament_temp}
 T{next_extruder} P1
+{if previous_extruder >= 0 and previous_extruder != next_extruder}
+{if layer_num == 0}
+M104 T{previous_extruder} S{first_layer_temperature[previous_extruder]-20}
+{else}
+M104 T{previous_extruder} S{nozzle_temperature[previous_extruder]-20}
+{endif}
+{endif}
 {else}
 T{next_extruder}
 {endif}
 ```
 - Full cleaning: replace P1 with P2 in a user copy in Orca Printer settings → Machine G-code → Change filament G-code, or install with `python3 install.py --apply --cleaning full` (sets both Dual presets; default installer restores short). Single profile has no change macro. The initial selection is plain Tn and same-tool requests are no-ops on host.
 - P1: 20 mm park retraction, refill, 3 s dwell, wiping. P2: 25 mm park retraction, full oscillating purge nominal 50 mm, wipe, restore model fan. Klipper owns actual refill, XYZ/E restoration, thermal checks and stock. No explicit XYZ/E service moves, no extra Orca toolchange retraction/ramming, no wipe tower.
-- Orca ooze prevention/preheat disabled for these process presets; host schedules standby and preheat (default drop 20°C, lead 8 s). Ordinary filament retraction remains unchanged.
+- Thermal ownership correction after real Orca test: Orca 2.5.2 emits both second-layer targets even when automatic ooze prevention is off, causing R30 to opt out of its predictive schedule. The profile now explicitly requests incoming working temperature before P1/P2, then requests outgoing standby (-20°C) only after the switch and retraction are complete. R30 waits at P1/P2 for target minus 1°C and extrusion readiness. The host's predictive 8 s lead is not used for these files; the safe explicit sequence takes precedence. Ordinary filament retraction remains unchanged.
 - PRINT_END remains host-owned park/shutdown. PAUSE and M600 (T0/T1 optional) use host print lifecycle. Do not generate G28, offsets, mesh or physical feeder macros in slicer.
 - Older hosts may reject new start parameters or P1/P2. Update the host independently; installer never flashes or changes Klipper. No hardware qualification.
+
+First real-engine audit run 47511738844: all P1/P2 selections and stock parsing worked, but four dual cases failed the thermal scheduler assertion. Actual output contained M104 for both heads at layer transition. R0.5 fixes the command ordering rather than hiding that discrepancy. The repeated test checks working target before each switch, outgoing temperature while retracting, standby only after switch, and no competing host scheduler.

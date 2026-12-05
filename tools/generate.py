@@ -16,7 +16,19 @@ def fname(n): return n+' @Zortrax Inventure 0.4'
 HOST_BASELINE='c2931fafb7f95bde5fa8fa2f55552e4b62bce2fa'
 CLEANING={'short':1,'full':2}
 def change_gcode(cleaning):
-    return '{if layer_num >= 0}\nT{next_extruder} P'+str(CLEANING[cleaning])+'\n{else}\nT{next_extruder}\n{endif}\n'
+    # Explicit targets: Orca 2.5.2 emits both second-layer targets even
+    # with ooze prevention off, so R30 intentionally leaves scheduling to
+    # this file. Keep outgoing nozzle hot until Klipper finishes its retract.
+    return ('{if layer_num >= 0}\n'
+            'M104 T{next_extruder} S{new_filament_temp}\n'
+            'T{next_extruder} P'+str(CLEANING[cleaning])+'\n'
+            '{if previous_extruder >= 0 and previous_extruder != next_extruder}\n'
+            '{if layer_num == 0}\n'
+            'M104 T{previous_extruder} S{first_layer_temperature[previous_extruder]-20}\n'
+            '{else}\n'
+            'M104 T{previous_extruder} S{nozzle_temperature[previous_extruder]-20}\n'
+            '{endif}\n{endif}\n'
+            '{else}\nT{next_extruder}\n{endif}\n')
 def build(root,cleaning='short'):
     if cleaning not in CLEANING:raise ValueError('Choose short or full cleaning')
     root=Path(root); root.mkdir(parents=True,exist_ok=True)
@@ -75,7 +87,7 @@ def build(root,cleaning='short'):
         if dual:
             guard='{if size(filament_map)>2}INVALID{elsif is_extruder_used[0] and filament_map[0]!=1}INVALID{elsif is_extruder_used[1] and filament_map[1]!=2}INVALID{else}{initial_tool}{endif}'
             start='G90\nM83\nPRINT_START TOOL='+guard+'{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} CHAMBER_TEMP={overall_chamber_temperature} LOAD=1 PRIME=1 MESH=AUTO\n'
-        m.update(name=name,printer_settings_id=name,printer_model=model,setting_id=uid(name),default_print_profile='0.20mm Standard @'+name,default_filament_profile=default,nozzle_diameter=['0.4']*(2 if dual else 1),physical_extruder_map=['0','1'] if dual else ['0'],printer_extruder_id=['1','2'] if dual else ['1'],extruder_offset=['0x0']*(2 if dual else 1),extruder_colour=['#3989CE','#D9A34E'] if dual else ['#3989CE'],printable_area=['12x5','125x5','125x125','12x125'],printable_height='130',bed_mesh_min='12,5',bed_mesh_max='125,125',best_object_pos='0.5,0.5',support_chamber_temp_control='1',single_extruder_multi_material='0',manual_filament_change='0',machine_start_gcode=start,machine_end_gcode='PRINT_END\n',machine_pause_gcode='PAUSE\n',file_start_gcode='; Inventure R0.5 '+mode+' experimental; host c2931fa or compatible; cleaning '+cleaning+'\n',layer_change_gcode='',change_filament_gcode=change_gcode(cleaning) if dual else '',retract_length_toolchange=['0']*(2 if dual else 1),retract_restart_extra_toolchange=['0']*(2 if dual else 1),printer_notes='Experimental slice-only; requires R30 lifecycle c2931fa or compatible (not older RC2). PRINT_START loads used cassette sources, prepares nozzles, chamber and prime lines. Host owns offsets, P1/P2 switching, stock and thermal scheduling. Verify live envelope and 1:1 mapping.')
+        m.update(name=name,printer_settings_id=name,printer_model=model,setting_id=uid(name),default_print_profile='0.20mm Standard @'+name,default_filament_profile=default,nozzle_diameter=['0.4']*(2 if dual else 1),physical_extruder_map=['0','1'] if dual else ['0'],printer_extruder_id=['1','2'] if dual else ['1'],extruder_offset=['0x0']*(2 if dual else 1),extruder_colour=['#3989CE','#D9A34E'] if dual else ['#3989CE'],printable_area=['12x5','125x5','125x125','12x125'],printable_height='130',bed_mesh_min='12,5',bed_mesh_max='125,125',best_object_pos='0.5,0.5',support_chamber_temp_control='1',single_extruder_multi_material='0',manual_filament_change='0',machine_start_gcode=start,machine_end_gcode='PRINT_END\n',machine_pause_gcode='PAUSE\n',file_start_gcode='; Inventure R0.5 '+mode+' experimental; host c2931fa or compatible; cleaning '+cleaning+'\n',layer_change_gcode='',change_filament_gcode=change_gcode(cleaning) if dual else '',retract_length_toolchange=['0']*(2 if dual else 1),retract_restart_extra_toolchange=['0']*(2 if dual else 1),printer_notes='Experimental slice-only; requires R30 lifecycle c2931fa or compatible (not older RC2). PRINT_START loads used cassette sources, prepares nozzles, chamber and prime lines. Host owns offsets, P1/P2 switching, stock and temperature readiness; file sets working/standby targets in safe order. Verify live envelope and 1:1 mapping.')
         for k in ('machine_max_acceleration_x','machine_max_acceleration_y','machine_max_acceleration_extruding','machine_max_acceleration_travel'): m[k]=['200','200']
         for k in ('machine_max_speed_x','machine_max_speed_y'): m[k]=['100','100']
         add('machine_list','machine',m)

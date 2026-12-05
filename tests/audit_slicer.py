@@ -73,22 +73,46 @@ def run():
                 if not plan.auto_load or not plan.prime or plan.chamber_target is None:errs.append('Missing host start options')
                 if label=='chamber' and not plan.chamber_target>0:errs.append('Missing positive chamber target')
                 current=plan.first;switches=[];modes=[];body=False
+                previous_code='';targets=list(plan.targets);await_standby=None
                 for line in prepared.splitlines():
                     code=line.split(';',1)[0].strip().upper()
                     if code.startswith('PRINT_START '):body=True;continue
                     if not body:continue
                     if code=='PRINT_END':break
+                    if not code:continue
+                    if await_standby is not None:
+                        outgoing,prior=await_standby
+                        temp=scope['NOZZLE_TEMP'].match(code)
+                        fields=scope['_parameters'](code[temp.end():],0) if temp else {}
+                        if not temp or fields.get('T')!=outgoing or not 0<fields.get('S',0)<prior:
+                            errs.append('Missing standby after physical switch: '+code)
+                        await_standby=None
+                    temp=scope['NOZZLE_TEMP'].match(code)
+                    if temp:
+                        fields=scope['_parameters'](code[temp.end():],0)
+                        idx=int(fields.get('T',current))
+                        if idx in (0,1):targets[idx]=fields.get('S',0)
                     m=scope['TOOLS'].fullmatch(code)
                     if m and int(m[1])!=current:
-                        current=int(m[1]);switches.append(current);modes.append(int(m[2] or 0))
+                        incoming=int(m[1])
+                        before=scope['NOZZLE_TEMP'].match(previous_code)
+                        fields=scope['_parameters'](previous_code[before.end():],0) if before else {}
+                        if not before or fields.get('T')!=incoming or fields.get('S',0)<180:
+                            errs.append('Missing explicit working target before '+code)
+                        if targets[current] is None or targets[current]<180:
+                            errs.append('Outgoing target not hot before '+code)
+                        await_standby=(current,targets[current])
+                        current=incoming;switches.append(current);modes.append(int(m[2] or 0))
+                    previous_code=code
                 want=2 if label.endswith('_full') else 1
                 if len(expected)==2 and (not switches or any(n!=want for n in modes)):errs.append('Wrong cleaning modes '+str(modes))
                 if len(expected)==1 and switches:errs.append('Unexpected physical switch')
                 # Run actual stock parser on every Orca file, with representative purge lengths.
                 stock=scope['stock_requirements'](prepared,plan,[(20,20),(1,2.02),(50,50)],[0,0],False)
-                # Also exercise actual host thermal scheduler; no hardware invoked.
+                # Explicit inactive targets are a documented R30 fallback:
+                # no second independent schedule; host still waits at P1/P2.
                 scheduled,waits,ranges=scope['schedule_dual_heat'](prepared,plan,[(0,170,310)]*2)
-                if len(expected)==2 and not ranges:errs.append('Host thermal scheduler inactive (slicer may own standby)')
+                if len(expected)==2 and (ranges or waits or scheduled!=prepared):errs.append('Unexpected second thermal scheduler')
                 prepare(scheduled.encode())
                 if tuple(plan.tools)!=expected:errs.append('Declared/actual used tools differ from expected: '+str(actual))
                 if plan.first not in expected:errs.append('Unexpected first tool')
