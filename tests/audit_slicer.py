@@ -27,6 +27,7 @@ def run():
     base=' @Zortrax Inventure 0.4'
     cases=[
         ('single','Single',['Generic PLA'+base],[cube],'1',(0,)),
+        ('sequential','Single',['Generic PLA'+base],[cube,other],'1,1',(0,)),
         ('multi','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube,other],'1,2',(0,1)),
         ('t1_only','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube],'2',(1,)),
         ('multi_full','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube,other],'1,2',(0,1)),
@@ -41,21 +42,31 @@ def run():
         fpaths=[p(n,'filament') for n in filaments]
         mp=(full if label.endswith('_full') else source)/V/'machine'/(machine+'.json');pp=p(process,'process')
         effective=folder/'effective.json'
+        if label=='sequential':
+            # Synthetic clearance lets two fixtures exercise Orca's sequential
+            # bed-temperature path within the small tray.
+            machine_settings=json.loads(mp.read_text())
+            machine_settings['extruder_clearance_radius']='20'
+            mp=folder/'sequential-machine.json'
+            mp.write_text(json.dumps(machine_settings))
+            process_settings=json.loads(pp.read_text())
+            process_settings.update(print_sequence='by object',curr_bed_type='High Temp Plate')
+            pp=folder/'sequential-process.json'
+            pp.write_text(json.dumps(process_settings))
+        mapping=','.join(str(i+1) for i in range(len(fpaths)))
         cmd=[a.orca,'--load-settings',str(mp)+';'+str(pp),'--load-filaments',';'.join(map(str,fpaths)),
-             '--load-filament-ids',ids,'--filament-map-mode','Manual','--filament-map',','.join(str(i+1) for i in range(len(fpaths))),
-             '--arrange','1','--export-settings',str(effective),'--slice','0','--outputdir',str(folder),*map(str,models)]
-        if label in ('multi','multi_full'):
-            # CLI auto-arrangement of independently imported STLs can overlap
-            # their first-layer skirts/brims. Use Orca's own explicit assembly
-            # API with 60 mm center spacing, preserving every process setting.
+             '--filament-map-mode','Manual','--filament-map',mapping,
+             '--export-settings',str(effective),'--slice','0','--outputdir',str(folder)]
+        if len(models)>1:
+            # Explicit spacing keeps the CLI from overlapping first layers.
             assembly=folder/'assembly.json'
-            assembly.write_text(json.dumps({'plates':[{'plate_name':'two_colors','need_arrange':False,
-                'objects':[{'path':str(model),'count':1,'filaments':[i+1],
+            assigned=[int(slot) for slot in ids.split(',')]
+            assembly.write_text(json.dumps({'plates':[{'plate_name':label,'need_arrange':False,
+                'objects':[{'path':str(model),'count':1,'filaments':[assigned[i]],
                             'pos_x':[38+60*i],'pos_y':[65],'pos_z':[0]} for i,model in enumerate(models)]}]}))
-            cmd=[a.orca,'--load-settings',str(mp)+';'+str(pp),'--load-filaments',';'.join(map(str,fpaths)),
-                 '--filament-map-mode','Manual','--filament-map','1,2',
-                 '--load-assemble-list',str(assembly),'--export-settings',str(effective),
-                 '--slice','0','--outputdir',str(folder)]
+            cmd+=['--load-assemble-list',str(assembly)]
+        else:
+            cmd+=['--load-filament-ids',ids,'--arrange','1',*map(str,models)]
         errs=[];actual=None;modes=[];stock=None;motion_hash=None
         try:
             proc=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180,
@@ -69,6 +80,15 @@ def run():
             else:
                 raw=files[0].read_bytes()
                 plan,prepared=prepare(raw)
+                gcode=raw.decode('utf-8-sig')
+                if not re.search(r'(?m)^; first_layer_bed_temperature = 1\s*$',gcode):
+                    errs.append('Missing the first-layer plate compatibility value')
+                bed_commands=re.findall(r'(?im)^[ \t]*M(?:140|190)(?=[ \tA-Z]|$)[^;\r\n]*',gcode)
+                if label=='sequential' and not bed_commands:
+                    errs.append('Sequential fixture did not exercise the bed control path')
+                for bed_command in bed_commands:
+                    if not re.fullmatch(r'M140[ \t]*S0(?:\.0+)?',bed_command.strip().upper()):
+                        errs.append('Unexpected executable bed command: '+bed_command)
                 actual=list(plan.tools)
                 if not plan.auto_load or not plan.prime or plan.chamber_target is None:errs.append('Missing host start options')
                 if label=='chamber' and not plan.chamber_target>0:errs.append('Missing positive chamber target')
@@ -132,8 +152,11 @@ def run():
                         if not lo-.001<=float(val)<=hi+.001:
                             errs.append('Out-of-polygon '+axis+val);break
                     if errs and errs[-1].startswith('Out-of-polygon'):break
-                if re.search(r'(?m)^M(?:140|190)\s+S(?!0(?:\D|$))',prepared):errs.append('Nonzero bed target')
             if not effective.exists():errs.append('No effective settings')
+            elif label=='sequential':
+                actual_config=json.loads(effective.read_text())
+                if actual_config['print_sequence']!='by object' or actual_config['curr_bed_type']!='High Temp Plate':
+                    errs.append('Sequential fixture must use High Temp Plate and print by object')
         except Exception as e:errs.append(str(e))
         result={'case':label,'status':'FAIL' if errs else 'PASS','expected_tools':list(expected),'actual_tools':actual,'cleaning_modes':sorted(set(modes)),'switches':len(modes),'stock_fixture_mm':stock,'model_motion_sha256':motion_hash,'errors':errs}
         results.append(result);print(json.dumps(result),flush=True)

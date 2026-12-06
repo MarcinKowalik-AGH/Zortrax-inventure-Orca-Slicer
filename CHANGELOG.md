@@ -1,5 +1,10 @@
 # Changelog
 
+## R0.5.1 — 2026-12-06
+
+- Correct the Orca 2.5 preview error for the unheated build tray. Use a first-layer compatibility value in the printable filament presets and a zero target for later layers and between sequential objects.
+- Passed 25 offline checks and eight Orca 2.5.2 slicing cases, including High Temp Plate in a sequential fixture. The G-code checks reject any bed command other than `M140 S0`.
+
 ## R0.5.0 — 2026-12-05
 - Adopt current R30 PRINT_START including chamber, auto cassette load and prime.
 - Short P1 by default; selectable full P2; no double purge or tool-change retraction.
