@@ -5,7 +5,7 @@ No host connection, no physical motion. Do not send these G-codes to hardware.
 import argparse,hashlib,json,os,re,struct,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-from tools.generate import build,validate,V
+from tools.generate import build,validate,V,MAX_FLOW
 from r30_parser import parser,lifecycle
 def solid(path,overhang=False):
     # Extrude a connected 2D x/z polygon along y; watertight test geometry.
@@ -32,6 +32,9 @@ def run():
         ('t1_only','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube],'2',(1,)),
         ('multi_full','Dual Multicolor',['Generic PLA'+base,'Z-PLA'+base],[cube,other],'1,2',(0,1)),
         ('chamber','Single',['Generic ABS'+base],[cube],'1',(0,)),
+        ('petg','Single',['Generic PETG'+base],[cube],'1',(0,)),
+        ('flex','Single',['Z-SEMIFLEX'+base],[cube],'1',(0,)),
+        ('support_pva','Dual Support',['Z-PLA'+base+' [Dual Support]','Generic PVA'+base+' [Dual Support]'],[over],'1',(0,1)),
         ('support_full','Dual Support',['Generic PLA'+base+' [Dual Support]','Generic BVOH'+base+' [Dual Support]'],[over],'1',(0,1)),
         ('support','Dual Support',['Generic PLA'+base+' [Dual Support]','Generic BVOH'+base+' [Dual Support]'],[over],'1',(0,1)),
     ]
@@ -153,9 +156,14 @@ def run():
                             errs.append('Out-of-polygon '+axis+val);break
                     if errs and errs[-1].startswith('Out-of-polygon'):break
             if not effective.exists():errs.append('No effective settings')
-            elif label=='sequential':
+            else:
                 actual_config=json.loads(effective.read_text())
-                if actual_config['print_sequence']!='by object' or actual_config['curr_bed_type']!='High Temp Plate':
+                expected_flow=[MAX_FLOW[n.split(' @')[0]] for n in filaments]
+                actual_flow=actual_config.get('filament_max_volumetric_speed',[])
+                if not isinstance(actual_flow,list):actual_flow=[actual_flow]
+                if [float(v) for v in actual_flow]!=expected_flow:errs.append('Effective MVS mismatch '+str(actual_flow)+' expected '+str(expected_flow))
+                if float(actual_config.get('bridge_speed',0))!=67:errs.append('Effective integer bridge speed mismatch')
+                if label=='sequential' and (actual_config['print_sequence']!='by object' or actual_config['curr_bed_type']!='High Temp Plate'):
                     errs.append('Sequential fixture must use High Temp Plate and print by object')
         except Exception as e:errs.append(str(e))
         result={'case':label,'status':'FAIL' if errs else 'PASS','expected_tools':list(expected),'actual_tools':actual,'cleaning_modes':sorted(set(modes)),'switches':len(modes),'stock_fixture_mm':stock,'model_motion_sha256':motion_hash,'errors':errs}

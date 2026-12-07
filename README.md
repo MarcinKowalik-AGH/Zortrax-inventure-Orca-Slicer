@@ -1,6 +1,6 @@
 # Zortrax Inventure — OrcaSlicer
 
-**R0.5.1 · OrcaSlicer 2.5.x · Experimental / slice-only.**
+**R0.6.0 · OrcaSlicer 2.5.x · Experimental / slice-only.**
 
 Community native presets for [Inventure Klipper R30](https://github.com/MarcinKowalik-AGH/Zortrax-Inventure-Klipper), based on the [M300 OrcaSlicer project](https://github.com/MarcinKowalik-AGH/Zortrax-m300-Orca-Slicer). Not compatible with OEM firmware. No MCU, host or bootloader changes.
 
@@ -28,6 +28,10 @@ Select/Remove printers → Zortrax Inventure → desired mode. Independent vendo
 ## R0.5.1 — Unheated tray in Orca 2.5
 
 Orca 2.5.2 and 2.5.3 mark a zero first-layer plate setting as incompatible in the preview. The Inventure filament presets use `1°C` for first-layer plate compatibility and `0°C` for later layers. The Klipper profile delegates startup to `PRINT_START` and emits only a zero bed target if Orca needs a bed command between objects. Select the updated filament presets in existing projects and slice again.
+
+## R0.6 — integer flow limits and process quantities
+
+32 material families have explicit integer max volumetric speeds (64 mode-specific presets). PLA 14, PETG/GLASS 12, ULTRAT 10, ABS/ASA 8, SEMIFLEX 2, Premium/BVOH 8 mm³/s. Other materials use conservative family estimates. The 270°C reference-only masks remain unchanged; these are experimental slicer ceilings, not measured hotend throughput. Process speeds, accelerations and percentages use integer values; layer heights, widths, tolerances and flow ratios retain precision. [Full material table and scope](docs/FLOW_R06.md).
 
 ## R0.5 — current print lifecycle and cleaning
 

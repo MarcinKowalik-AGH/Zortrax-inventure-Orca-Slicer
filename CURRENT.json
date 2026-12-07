@@ -1,5 +1,5 @@
 {
-  "version": "0.5.1",
+  "version": "0.6.0",
   "status": "experimental_slice_only",
   "orca_target": "2.5.x",
   "m300_baseline": "56e92845d17380d194312085f7a6dd0276f8360d",
@@ -22,104 +22,107 @@
   "material_types": 32,
   "profile_audit": "mask variants, identity mapping guard, array lengths",
   "validation": {
-    "revision": "0.5.0",
-    "tested_commit": "c8ebd5900bca8af6776b38bd90cbc6fdcf558710",
-    "klipper_source": "c2931fafb7f95bde5fa8fa2f55552e4b62bce2fa",
-    "offline": {
-      "status": "PASS",
-      "tests": 25,
-      "run": 47512372210,
-      "installer": "PASS",
-      "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372210"
-    },
-    "orca_2_5_2": {
-      "status": "PASS",
-      "tests": 7,
-      "passed": 7,
-      "failed": 0,
-      "run": 47512372203,
-      "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372203",
-      "cases": [
-        {
-          "name": "single",
-          "tools": [
-            0
-          ],
-          "switches": 0
-        },
-        {
-          "name": "t1_only",
-          "tools": [
-            1
-          ],
-          "switches": 0
-        },
-        {
-          "name": "chamber",
-          "tools": [
-            0
-          ],
-          "switches": 0
-        },
-        {
-          "name": "multi",
-          "tools": [
-            0,
-            1
-          ],
-          "cycle": 1,
-          "switches": 50,
-          "stock_fixture_mm": [
-            393,
-            289
-          ]
-        },
-        {
-          "name": "multi_full",
-          "tools": [
-            0,
-            1
-          ],
-          "cycle": 2,
-          "switches": 50,
-          "stock_fixture_mm": [
-            1405,
-            1292
-          ]
-        },
-        {
-          "name": "support",
-          "tools": [
-            0,
-            1
-          ],
-          "cycle": 1,
-          "switches": 39,
-          "stock_fixture_mm": [
-            346,
-            337
-          ]
-        },
-        {
-          "name": "support_full",
-          "tools": [
-            0,
-            1
-          ],
-          "cycle": 2,
-          "switches": 39,
-          "stock_fixture_mm": [
-            1163,
-            1096
-          ]
-        }
-      ],
-      "same_model_motion_short_full": true,
-      "stock_fixture_only": true
-    },
-    "hardware": false,
-    "live_plugin": false,
-    "native_gui": false
+    "status": "R0.6 CI pending",
+    "previous_r05": {
+      "revision": "0.5.0",
+      "tested_commit": "c8ebd5900bca8af6776b38bd90cbc6fdcf558710",
+      "klipper_source": "c2931fafb7f95bde5fa8fa2f55552e4b62bce2fa",
+      "offline": {
+        "status": "PASS",
+        "tests": 25,
+        "run": 47512372210,
+        "installer": "PASS",
+        "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372210"
+      },
+      "orca_2_5_2": {
+        "status": "PASS",
+        "tests": 7,
+        "passed": 7,
+        "failed": 0,
+        "run": 47512372203,
+        "url": "https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372203",
+        "cases": [
+          {
+            "name": "single",
+            "tools": [
+              0
+            ],
+            "switches": 0
+          },
+          {
+            "name": "t1_only",
+            "tools": [
+              1
+            ],
+            "switches": 0
+          },
+          {
+            "name": "chamber",
+            "tools": [
+              0
+            ],
+            "switches": 0
+          },
+          {
+            "name": "multi",
+            "tools": [
+              0,
+              1
+            ],
+            "cycle": 1,
+            "switches": 50,
+            "stock_fixture_mm": [
+              393,
+              289
+            ]
+          },
+          {
+            "name": "multi_full",
+            "tools": [
+              0,
+              1
+            ],
+            "cycle": 2,
+            "switches": 50,
+            "stock_fixture_mm": [
+              1405,
+              1292
+            ]
+          },
+          {
+            "name": "support",
+            "tools": [
+              0,
+              1
+            ],
+            "cycle": 1,
+            "switches": 39,
+            "stock_fixture_mm": [
+              346,
+              337
+            ]
+          },
+          {
+            "name": "support_full",
+            "tools": [
+              0,
+              1
+            ],
+            "cycle": 2,
+            "switches": 39,
+            "stock_fixture_mm": [
+              1163,
+              1096
+            ]
+          }
+        ],
+        "same_model_motion_short_full": true,
+        "stock_fixture_only": true
+      },
+      "hardware": false,
+      "live_plugin": false,
+      "native_gui": false
+    }
   },
   "klipper_lifecycle": "c2931fafb7f95bde5fa8fa2f55552e4b62bce2fa",
   "cleaning": {
@@ -127,5 +130,41 @@
     "optional": "P2",
     "startup": "PRINT_START CHAMBER_TEMP LOAD=1 PRIME=1 MESH=AUTO",
     "thermal": "explicit incoming working target before P1/P2, outgoing standby after; R30 waits; no predictive 8s lead for these files"
-  }
+  },
+  "max_flow_mm3_s": {
+    "Generic ABS": 8,
+    "Generic ASA": 8,
+    "Generic PA": 6,
+    "Generic PC": 6,
+    "Generic PETG": 12,
+    "Generic PLA": 14,
+    "Generic TPU": 3,
+    "Z-ABS 2": 8,
+    "Z-ABS": 8,
+    "Z-ASA Pro": 8,
+    "Z-ESD": 8,
+    "Z-FLEX": 3,
+    "Z-GLASS": 12,
+    "Z-HIPS": 6,
+    "Z-NYLON": 6,
+    "Z-PCABS": 6,
+    "Z-PEEK": 1,
+    "Z-PEI 1010": 1,
+    "Z-PEI 9085": 1,
+    "Z-PETG": 12,
+    "Z-PHA": 8,
+    "Z-PLA": 14,
+    "Z-PLA Pro": 14,
+    "Z-SEMIFLEX": 2,
+    "Z-ULTRAT": 10,
+    "Z-ULTRAT Plus": 10,
+    "Z-SUPPORT": 4,
+    "Z-SUPPORT Plus": 4,
+    "Z-SUPPORT Premium": 8,
+    "Generic PVA": 4,
+    "Generic BVOH": 8,
+    "Generic HIPS Support": 6
+  },
+  "flow_status": "experimental requested limits, not physically measured; reference-only masks unchanged",
+  "process_rounding": "integer speeds, accelerations, jerk, angles, time and percent quantities; fractional dimensions, calibrated geometry and flow ratios preserved"
 }

@@ -12,3 +12,6 @@ See [R0.4 audit](AUDIT_R04.md) for precise source and test evidence. The offline
 
 ## R0.5 — 2026-12-05
 [25 offline tests PASS](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372210) and [7/7 actual 2.5.2 slice checks PASS](https://github.com/MarcinKowalik-AGH/Zortrax-inventure-Orca-Slicer/actions/runs/47512372203). See [lifecycle audit](PRINT_LIFECYCLE_R05.md) and [evidence](../evidence/VALIDATION_R05.json). Hardware, live Moonraker/Orca GUI are still unqualified.
+
+## R0.6
+Offline tests cover every material and mode variant, integer-class process fields and preservation of fractional geometry. Real 2.5.2 smoke cases also inspect effective filament MVS and rounded bridge speed. Results recorded after CI; no hardware validation.

@@ -1,5 +1,10 @@
 # Changelog
 
+## R0.6.0 — 2026-12-07
+- Explicit integer MVS for all 32 material identities (64 presets), replacing the 5/3 mm³/s cap; family estimates clearly documented.
+- Integer process speeds, accelerations, jerk, angles, time and percentages; preserve fractional geometry and flow ratios. Clean fan percentage artifacts.
+- Preserve cold-tray compatibility, material IDs/masks, cleaning P1/P2 and host firmware. Add all-profile and effective-configuration checks.
+
 ## R0.5.1 — 2026-12-06
 
 - Correct the Orca 2.5 preview error for the unheated build tray. Use a first-layer compatibility value in the printable filament presets and a zero target for later layers and between sequential objects.

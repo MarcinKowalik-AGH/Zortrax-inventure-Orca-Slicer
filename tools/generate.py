@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build native Orca 2.5 presets from pinned M300 source snapshots."""
-import json, copy, uuid, hashlib
+import json, copy, uuid, hashlib, re
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'sources/m300'
@@ -10,6 +11,68 @@ M=[f'{V} {m} 0.4 nozzle' for m in MODES]
 H=['0.08','0.10','0.15','0.20','0.25','0.30']
 Q=['SuperDetail','Fine','Detail','Standard','Draft','SuperDraft']
 SUP=[('Z-SUPPORT','PVA',220,True),('Z-SUPPORT Plus','PVA',220,True),('Z-SUPPORT Premium','BVOH',220,True),('Generic PVA','PVA',210,True),('Generic BVOH','BVOH',220,True),('Generic HIPS Support','HIPS',230,False)]
+# R0.6 operator-selected experimental MVS ceilings, in mm^3/s.
+# PLA/PETG/GLASS/ULTRAT/ABS/SEMIFLEX/Premium use the prior Z-Suite
+# comparison and requested integer targets; other entries are conservative
+# family estimates, not measured OEM hotend throughput.
+MAX_FLOW = {
+    'Generic ABS': 8,
+    'Generic ASA': 8,
+    'Generic PA': 6,
+    'Generic PC': 6,
+    'Generic PETG': 12,
+    'Generic PLA': 14,
+    'Generic TPU': 3,
+    'Z-ABS 2': 8,
+    'Z-ABS': 8,
+    'Z-ASA Pro': 8,
+    'Z-ESD': 8,
+    'Z-FLEX': 3,
+    'Z-GLASS': 12,
+    'Z-HIPS': 6,
+    'Z-NYLON': 6,
+    'Z-PCABS': 6,
+    'Z-PEEK': 1,
+    'Z-PEI 1010': 1,
+    'Z-PEI 9085': 1,
+    'Z-PETG': 12,
+    'Z-PHA': 8,
+    'Z-PLA': 14,
+    'Z-PLA Pro': 14,
+    'Z-SEMIFLEX': 2,
+    'Z-ULTRAT': 10,
+    'Z-ULTRAT Plus': 10,
+    'Z-SUPPORT': 4,
+    'Z-SUPPORT Plus': 4,
+    'Z-SUPPORT Premium': 8,
+    'Generic PVA': 4,
+    'Generic BVOH': 8,
+    'Generic HIPS Support': 6,
+}
+# Round display/control quantities only. Do not round geometry, layer heights,
+# distances, flow ratios, extrusion widths, tolerances or compensation curves.
+INTEGER_PROCESS_SUFFIXES = ('_speed', '_acceleration', '_jerk', '_angle', '_time',
+                            '_speed_delta', '_temperature_delta')
+INTEGER_PROCESS_KEYS = {'default_acceleration','default_jerk','preheat_time',
+                        'standby_temperature_delta','interlocking_orientation',
+                        'infill_direction','solid_infill_direction','skirt_start_angle',
+                        'wipe_tower_rotation_angle','lateral_lattice_angle_1','lateral_lattice_angle_2'}
+def whole_quantity(value):
+    if not isinstance(value,str):return value
+    match=re.fullmatch(r'([+-]?(?:\d+(?:\.\d*)?|\.\d+))(%)?',value)
+    if not match:return value
+    rounded=int(Decimal(match[1]).to_integral_value(rounding=ROUND_HALF_UP))
+    return str(rounded)+(match[2] or '')
+def round_process_quantities(process):
+    for k,v in process.items():
+        # Some percentage speed/acceleration fields are relative, not mm/s.
+        # Keep the percent suffix and never compare them to an absolute cap.
+        if k in INTEGER_PROCESS_KEYS or k.endswith(INTEGER_PROCESS_SUFFIXES):
+            if isinstance(v,list):process[k]=[whole_quantity(x) for x in v]
+            else:process[k]=whole_quantity(v)
+        elif isinstance(v,str) and re.fullmatch(r'[+-]?\d+(?:\.\d+)?%',v):
+            process[k]=whole_quantity(v)
+    return process
 def read(p): return json.loads(p.read_text())
 def uid(n): return str(uuid.uuid5(uuid.NAMESPACE_URL,'zortrax-inventure-r01/'+n))
 def fname(n): return n+' @Zortrax Inventure 0.4'
@@ -35,7 +98,7 @@ def change_gcode(cleaning):
 def build(root,cleaning='short'):
     if cleaning not in CLEANING:raise ValueError('Choose short or full cleaning')
     root=Path(root); root.mkdir(parents=True,exist_ok=True)
-    cat=dict(name=V,version='02.05.00.06',force_update='0',description='R0.5.1 experimental Inventure R30 Klipper profiles')
+    cat=dict(name=V,version='02.05.00.07',force_update='0',description='R0.6.0 experimental Inventure R30 Klipper profiles')
     for k in ('machine_model_list','machine_list','process_list','filament_list'): cat[k]=[]
     def write(p,o):
         p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps(o,indent=2,ensure_ascii=False)+'\n')
@@ -47,6 +110,7 @@ def build(root,cleaning='short'):
     materials=[read(p) for p in sorted((SRC/'filament').glob('*.json'))]
     assert len(materials)==26
     source_names=[f['name'].split(' @')[0] for f in materials]
+    assert set(MAX_FLOW)==set(source_names)|{x[0] for x in SUP} and len(MAX_FLOW)==32
     def material(f,n,support=False,soluble=False):
         f=copy.deepcopy(f); f.update(name=fname(n),setting_id=uid(fname(n)),filament_id='I'+hashlib.sha256(n.encode()).hexdigest()[:11],filament_settings_id=[fname(n)],compatible_printers=M[1:] if support else M,filament_is_support=['1' if support else '0'],filament_soluble=['1' if soluble else '0'])
         too_hot=max(map(float,f['nozzle_temperature']+f['nozzle_temperature_initial_layer']))>270
@@ -57,8 +121,12 @@ def build(root,cleaning='short'):
                 f[k]=['0']
         t={'ABS':60,'ASA':60,'PETG':40,'PA':60,'PC':60,'HIPS':60}.get(f['filament_type'][0],0)
         f['chamber_temperature']=[str(t)]; f['activate_chamber_temp_control']=['1' if t else '0']
-        f['filament_max_volumetric_speed']=[str(min(5,float(f['filament_max_volumetric_speed'][0])))]
-        f['filament_notes']=['R0.5 experimental; verify head and spool limits; provisional chamber/flow. '+('Support candidate, unqualified.' if support else 'M300 0.4 material baseline.')]
+        f['filament_max_volumetric_speed']=[str(MAX_FLOW[n])]
+        # Clean floating-point UI artifacts for fan percentages and speeds;
+        # retain calibrated extrusion geometry and temperature settings.
+        for k in ('fan_min_speed','fan_max_speed','overhang_fan_speed','slow_down_min_speed'):
+            if k in f:f[k]=[whole_quantity(v) for v in f[k]]
+        f['filament_notes']=['R0.6 experimental MVS %d mm3/s; nominal comparison/family target, not a physical hotend qualification. Verify head and cassette/spool limits. Provisional chamber. '%MAX_FLOW[n]+('Support candidate, unqualified.' if support else 'M300 0.4 material baseline.')]
         # Orca uses a bit mask, not a boolean: bit0 T0, bit1 T1.
         # The same material ID is deliberately retained across disjoint printer variants.
         f['compatible_printers']=[M[1]] if support else M[:2]
@@ -93,7 +161,7 @@ def build(root,cleaning='short'):
         if dual:
             guard='{if size(filament_map)>2}INVALID{elsif is_extruder_used[0] and filament_map[0]!=1}INVALID{elsif is_extruder_used[1] and filament_map[1]!=2}INVALID{else}{initial_tool}{endif}'
             start='G90\nM83\nPRINT_START TOOL='+guard+'{if is_extruder_used[0]} T0_TEMP={first_layer_temperature[0]}{endif}{if is_extruder_used[1]} T1_TEMP={first_layer_temperature[1]}{endif} CHAMBER_TEMP={overall_chamber_temperature} LOAD=1 PRIME=1 MESH=AUTO\n'
-        m.update(name=name,printer_settings_id=name,printer_model=model,setting_id=uid(name),default_print_profile='0.20mm Standard @'+name,default_filament_profile=default,nozzle_diameter=['0.4']*(2 if dual else 1),physical_extruder_map=['0','1'] if dual else ['0'],printer_extruder_id=['1','2'] if dual else ['1'],extruder_offset=['0x0']*(2 if dual else 1),extruder_colour=['#3989CE','#D9A34E'] if dual else ['#3989CE'],printable_area=['12x5','125x5','125x125','12x125'],printable_height='130',bed_mesh_min='12,5',bed_mesh_max='125,125',best_object_pos='0.5,0.5',support_chamber_temp_control='1',single_extruder_multi_material='0',manual_filament_change='0',machine_start_gcode=start,machine_end_gcode='PRINT_END\n',machine_pause_gcode='PAUSE\n',file_start_gcode='; Inventure R0.5 '+mode+' experimental; host c2931fa or compatible; cleaning '+cleaning+'\n',layer_change_gcode='',change_filament_gcode=change_gcode(cleaning) if dual else '',retract_length_toolchange=['0']*(2 if dual else 1),retract_restart_extra_toolchange=['0']*(2 if dual else 1),printer_notes='Experimental slice-only; requires R30 lifecycle c2931fa or compatible (not older RC2). PRINT_START loads used cassette sources, prepares nozzles, chamber and prime lines. Host owns offsets, P1/P2 switching, stock and temperature readiness; file sets working/standby targets in safe order. Verify live envelope and 1:1 mapping.')
+        m.update(name=name,printer_settings_id=name,printer_model=model,setting_id=uid(name),default_print_profile='0.20mm Standard @'+name,default_filament_profile=default,nozzle_diameter=['0.4']*(2 if dual else 1),physical_extruder_map=['0','1'] if dual else ['0'],printer_extruder_id=['1','2'] if dual else ['1'],extruder_offset=['0x0']*(2 if dual else 1),extruder_colour=['#3989CE','#D9A34E'] if dual else ['#3989CE'],printable_area=['12x5','125x5','125x125','12x125'],printable_height='130',bed_mesh_min='12,5',bed_mesh_max='125,125',best_object_pos='0.5,0.5',support_chamber_temp_control='1',single_extruder_multi_material='0',manual_filament_change='0',machine_start_gcode=start,machine_end_gcode='PRINT_END\n',machine_pause_gcode='PAUSE\n',file_start_gcode='; Inventure R0.6 '+mode+' experimental; host c2931fa or compatible; cleaning '+cleaning+'\n',layer_change_gcode='',change_filament_gcode=change_gcode(cleaning) if dual else '',retract_length_toolchange=['0']*(2 if dual else 1),retract_restart_extra_toolchange=['0']*(2 if dual else 1),printer_notes='Experimental slice-only; requires R30 lifecycle c2931fa or compatible (not older RC2). PRINT_START loads used cassette sources, prepares nozzles, chamber and prime lines. Host owns offsets, P1/P2 switching, stock and temperature readiness; file sets working/standby targets in safe order. Verify live envelope and 1:1 mapping.')
         # Orca also evaluates first-layer temperatures before each subsequent
         # object in sequential mode. Explicitly keep that bed target off.
         m.update(support_multi_bed_types='0',printing_by_object_gcode='M140 S0\n')
@@ -108,6 +176,11 @@ def build(root,cleaning='short'):
                     try:
                         if float(val)>200:p[k]='200'
                     except ValueError:pass
+            # Remove source process identity/notes from M300; preserve the
+            # actual process parameters and generated Inventure IDs.
+            p['print_settings_id']=n
+            p['notes']='R0.6 Inventure experimental. Integer speeds, accelerations and percentages; fractional geometry preserved.'
+            round_process_quantities(p)
             add('process_list','process',p)
     import shutil
     model=root/V/'model'; model.mkdir(parents=True,exist_ok=True)
@@ -125,6 +198,8 @@ def validate(root,cat):
                 assert f['setting_id'] not in ids; ids.add(f['setting_id'])
             if k=='filament_list':
                 filaments[f['name']]=f
+                material_name=f['name'].split(' @')[0]
+                assert f['filament_max_volumetric_speed']==[str(MAX_FLOW[material_name])],f['name']
                 expected='2' if f['filament_is_support']==['1'] else '1'
                 if max(map(float,f['nozzle_temperature']+f['nozzle_temperature_initial_layer']))>270:expected='0'
                 elif not f['name'].endswith(' [Dual Support]'):expected='3'
@@ -140,6 +215,12 @@ def validate(root,cat):
             if k=='machine_model_list':models[f['name']]=f
             if k=='process_list':
                 processes[f['name']]=f
+                assert round_process_quantities(copy.deepcopy(f))==f,f['name']
+                assert f['print_settings_id']==f['name']
+                assert f['layer_height'] in {str(float(h)) for h in H}
+                assert f['initial_layer_print_height']=='0.2'
+                for field in ('line_width','outer_wall_line_width','inner_wall_line_width','raft_contact_distance','support_object_xy_distance','resolution','slice_closing_radius'):
+                    assert f[field]==read(next((SRC/'process').glob('*.json')))[field],(f['name'],field)
                 assert f['enable_prime_tower']==f['ooze_prevention']==f['preheat_time']=='0'
             if k=='machine_list':
                 assert all(x=='0.4' for x in f['nozzle_diameter'])
@@ -161,13 +242,14 @@ def validate(root,cat):
             base=filaments[name.removesuffix(' [Dual Support]')]
             assert base['filament_id']==f['filament_id']
             assert base['nozzle_temperature']==f['nozzle_temperature']
+            assert base['filament_max_volumetric_speed']==f['filament_max_volumetric_speed']
     for e in cat['machine_list']:
         m=read(root/V/e['sub_path'])
         assert m['printer_model'] in models
         assert m['default_print_profile'] in processes
         assert all(m['name'] in filaments[n]['compatible_printers'] for n in m['default_filament_profile'])
     assert len({f['filament_id'] for f in filaments.values()})==32
-    print('PASS: static catalog, masks, defaults, IDs and tool-array checks')
+    print('PASS: static catalog, masks, defaults, IDs, tool arrays, 64 flow values and integer process quantities')
 if __name__=='__main__':
     import argparse
     a=argparse.ArgumentParser(); a.add_argument('--output',type=Path,default=ROOT/'profiles'); a.add_argument('--cleaning',choices=tuple(CLEANING),default='short'); args=a.parse_args()
